@@ -1058,6 +1058,12 @@ ${contextInfo}${existingScriptContext}`;
     });
 
     saveToServerBtn.addEventListener('click', async () => {
+        const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
+        if (!isChromeExtension) {
+            alert('保存脚本功能需要在 Chrome 扩展中使用，请先下载安装 AI Assistant 扩展插件后再使用此功能。');
+            return;
+        }
+
         const script = getCurrentScript();
         if (!script) {
             alert('没有可保存的脚本');
