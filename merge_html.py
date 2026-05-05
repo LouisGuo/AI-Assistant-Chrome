@@ -67,6 +67,28 @@ def merge_html_resources(html_file, output_file):
     
     html_content = re.sub(css_pattern, replace_css, html_content)
     
+    # 处理JS文件 - 将<script src>替换为内联<script>
+    js_pattern = r'<script[^>]*src=["\']([^"\']+\.js)["\'][^>]*></script>'
+    
+    def replace_js(match):
+        js_path = match.group(1)
+        
+        if js_path.startswith('../'):
+            js_full_path = os.path.normpath(os.path.join(html_dir, js_path))
+        else:
+            js_full_path = os.path.join(html_dir, js_path)
+        
+        try:
+            with open(js_full_path, 'r', encoding='utf-8') as f:
+                js_content = f.read()
+            print(f"已合并JS: {js_path}")
+            return f'<script>\n{js_content}\n</script>'
+        except Exception as e:
+            print(f"警告: 无法读取JS文件 {js_full_path}: {e}")
+            return match.group(0)
+    
+    html_content = re.sub(js_pattern, replace_js, html_content)
+    
     # 处理图片 - 将src属性转换为base64
     img_pattern = r'<img[^>]*src=["\']([^"\']+)["\'][^>]*>'
     
@@ -103,8 +125,8 @@ def merge_html_resources(html_file, output_file):
 
 
 if __name__ == '__main__':
-    html_file = 'site-v3/index.html'
-    output_file = 'site-v3/index_dist.html'
+    html_file = 'site/index.html'
+    output_file = 'site/index_dist.html'
     
     if not os.path.exists(html_file):
         print(f"错误: 找不到文件 {html_file}")

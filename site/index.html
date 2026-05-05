@@ -3,118 +3,113 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Assistant Chrome - 用自然语言生成网站增强脚本</title>
-    <meta name="description" content="革命性的Chrome扩展，通过自然语言描述需求，AI自动生成可重复使用的网站增强脚本，让网页定制化变得人人可用">
-    <link rel="stylesheet" href="style.css">
+    <title>AI Assistant Chrome - 自然语言生成用户脚本</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#165DFF',
+                        secondary: '#4080FF',
+                        dark: '#1D2129',
+                        light: '#F2F3F5'
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow { text-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+            .card-hover { transition: all 0.3s ease; }
+            .card-hover:hover { transform: translateY(-8px); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
+        }
+    </style>
+    <style>
+        .hero-img-transition {
+            cursor: pointer;
+            transition: transform 0.4s cubic-bezier(0.25,0.46,0.45,0.94);
+        }
+        #hero-img-wrapper:hover .hero-img-transition {
+            transform: scale(1.05);
+        }
+        .hero-img-overlay {
+            background: transparent;
+        }
+        .hero-img-label {
+            opacity: 0;
+            transform: translateY(8px);
+            transition: all 0.3s ease;
+            box-shadow: none;
+        }
+        #hero-img-wrapper:hover .hero-img-label {
+            opacity: 1;
+            transform: translateY(36px);
+        }
+    </style>
 </head>
-<body>
-    <header class="header">
-        <div class="container">
-            <div class="logo">
-                <img src="../extension/icon48.png" alt="AI Assistant Logo">
-                <h1>AI Assistant Chrome</h1>
-            </div>
-            <nav class="nav">
-                <a href="#features">功能特性</a>
-                <a href="#how-it-works">工作原理</a>
-                <a href="#examples">应用案例</a>
-                <a href="#install">安装使用</a>
-                <a href="#download" class="btn-primary">立即下载</a>
-            </nav>
-        </div>
-    </header>
-
-<section class="hero">
-        <div class="container">
-            <div class="hero-content">
-                <div class="hero-badge">✨ 核心创新</div>
-                <h2>用自然语言增强你要访问的网站</h2>
-                <p class="hero-desc">
-                    <strong>告别编程门槛</strong> — 只需用自然语言描述你的需求，AI自动生成可重复使用的脚本。<br>
-                    想在链家网显示得房率？想让购物网站自动比价？<br>
-                    <span class="highlight">说出来，AI就能帮你实现。</span>
-                </p>
-            </div>
-            <div class="hero-screenshot">
-                <img src="example/插件主界面.png" alt="AI Assistant Chrome 主界面" class="screenshot-img">
-                <p class="screenshot-caption">插件主界面 - 与AI对话，一键生成增强脚本</p>
-                <div class="hero-actions">
-                    <a href="#install" class="btn-large">开始使用</a>
-                    <a href="#ai-feature" class="btn-outline">了解更多</a>
+<body class="bg-gray-50 text-dark">
+    <!-- Navigation -->
+    <nav class="fixed w-full bg-white/90 backdrop-blur-sm z-50 shadow-sm">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-16">
+                <div class="flex items-center">
+                    <img src="../icon128.png" alt="Logo" class="h-8 w-8 mr-3">
+                    <span class="text-xl font-bold text-primary">AI Assistant Chrome</span>
+                </div>
+                <div class="hidden md:flex items-center space-x-8">
+                    <a href="#features" class="text-gray-600 hover:text-primary">功能特性</a>
+                    <a href="#examples" class="text-gray-600 hover:text-primary">使用示例</a>
+                    <a href="#download" class="bg-primary hover:bg-primary/90 text-white px-5 py-2 rounded-lg font-medium">
+                        <i class="fa fa-download mr-2"></i>立即下载
+                    </a>
                 </div>
             </div>
         </div>
-    </section>
+    </nav>
 
-    <section id="ai-feature" class="ai-feature">
-        <div class="container">
-            <h2 class="section-title">🤖 AI驱动的脚本生成</h2>
-            <p class="section-desc">这是我们的核心创新 — 让每个人都能创建网站增强功能</p>
-            <div class="ai-feature-content">
-                <div class="ai-demo">
-                    <div class="ai-demo-header">
-                        <span class="ai-badge">AI对话界面</span>
+    <!-- Hero Section -->
+    <section class="pt-32 pb-20 bg-gradient-to-br from-primary/5 to-secondary/10">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row items-center">
+                <div class="md:w-1/2 mb-12 md:mb-0">
+                    <h1 class="text-[clamp(2rem,5vw,3.5rem)] font-bold leading-tight mb-6 text-shadow">
+                        用<span class="text-primary">自然语言</span><br>生成你的专属用户脚本
+                    </h1>
+                    <p class="text-lg text-gray-600 mb-8 max-w-xl">
+                        无需学习编程，只需描述你想要的功能，AI 助手就能为你生成完整可运行的用户脚本，
+                        瞬间增强浏览器能力，定制你的上网体验。
+                    </p>
+                    <div class="flex flex-wrap gap-4">
+                        <a href="#download" class="bg-primary hover:bg-primary/90 text-white px-8 py-3 rounded-lg font-medium shadow-lg hover:shadow-primary/30 flex items-center">
+                            <i class="fa fa-chrome mr-2"></i>
+                            下载 Chrome 插件
+                        </a>
+                        <a href="#examples" class="bg-white hover:bg-gray-50 text-primary border border-primary px-8 py-3 rounded-lg font-medium">
+                            <i class="fa fa-play-circle mr-2"></i>
+                            查看示例
+                        </a>
                     </div>
-                    <div class="ai-conversation">
-                        <div class="ai-message user">
-                            <div class="message-content">
-                                <span class="message-label">你的需求：</span>
-                                <p>"我想在链家网的房源详情页自动显示得房率，帮我写一个脚本"</p>
-                            </div>
-                        </div>
-                        <div class="ai-message assistant">
-                            <div class="message-content">
-                                <span class="message-label">AI生成：</span>
-                                <p>✓ 已生成脚本<br>✓ 自动匹配链家网页面<br>✓ 可立即使用或保存为永久脚本</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="ai-result">
-                        <div class="result-badge">生成结果</div>
-                        <ul>
-                            <li>✅ 完整的UserScript代码</li>
-                            <li>✅ 包含@match规则自动匹配页面</li>
-                            <li>✅ 可保存到云端，永久使用</li>
-                            <li>✅ 支持后续修改和优化</li>
-                        </ul>
+                    <div class="mt-8 flex items-center text-sm text-gray-500">
+                        <span class="flex items-center mr-6"><i class="fa fa-check-circle text-green-500 mr-2"></i>无需编程基础</span>
+                        <span class="flex items-center mr-6"><i class="fa fa-check-circle text-green-500 mr-2"></i>即时生成代码</span>
+                        <span class="flex items-center"><i class="fa fa-check-circle text-green-500 mr-2"></i>一键运行使用</span>
                     </div>
                 </div>
-                <div class="ai-benefits">
-                    <h3>为什么选择AI生成？</h3>
-                    <div class="benefit-list">
-                        <div class="benefit-item">
-                            <div class="benefit-icon">🎯</div>
-                            <div class="benefit-text">
-                                <h4>零门槛</h4>
-                                <p>无需编程知识，会用浏览器就能创建功能</p>
-                            </div>
+                <div class="md:w-1/2" id="hero-img-container" style="position:relative;">
+                    <div class="relative" id="hero-img-wrapper">
+                        <img src="example/插件主界面.png" alt="插件主界面" class="rounded-xl w-full max-w-lg mx-auto hero-img-transition">
+                        <div class="absolute inset-0 rounded-xl hero-img-overlay flex items-center justify-center pointer-events-none">
+                            <span class="hero-img-label bg-primary text-white px-6 py-3 rounded-full font-medium text-sm">
+                                <i class="fa fa-hand-pointer mr-2"></i>点击试用 AI 助手
+                            </span>
                         </div>
-                        <div class="benefit-item">
-                            <div class="benefit-icon">⚡</div>
-                            <div class="benefit-text">
-                                <h4>即时生效</h4>
-                                <p>生成后立即执行，看到效果再决定是否保存</p>
-                            </div>
-                        </div>
-                        <div class="benefit-item">
-                            <div class="benefit-icon">🔄</div>
-                            <div class="benefit-text">
-                                <h4>可重复使用</h4>
-                                <p>保存到云端后，每次访问该网站自动执行</p>
-                            </div>
-                        </div>
-                        <div class="benefit-item">
-                            <div class="benefit-icon">🛠️</div>
-                            <div class="benefit-text">
-                                <h4>持续优化</h4>
-                                <p>不满意可以继续对话修改，直到完美</p>
-                            </div>
-                        </div>
-                        <div class="benefit-item">
-                            <div class="benefit-icon">🌐</div>
-                            <div class="benefit-text">
-                                <h4>跨平台同步</h4>
-                                <p>云端存储，多设备自动同步所有脚本</p>
+                        <div class="absolute -bottom-4 -right-4 bg-white rounded-lg p-3">
+                            <div class="flex items-center space-x-2">
+                                <div class="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                                <span class="text-sm font-medium">AI 实时生成中</span>
                             </div>
                         </div>
                     </div>
@@ -123,199 +118,202 @@
         </div>
     </section>
 
-    <section id="features" class="features">
-        <div class="container">
-            <h2 class="section-title">更多强大功能</h2>
-            <div class="features-grid">
-                <div class="feature-card feature-card-primary">
-                    <div class="feature-icon">🤖</div>
-                    <h3>AI自然语言生成</h3>
-                    <p class="feature-highlight">核心功能 — 用自然语言描述需求，AI自动生成脚本代码，零编程门槛</p>
+    <!-- Features Section -->
+    <section id="features" class="py-20 bg-white">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="text-3xl md:text-4xl font-bold mb-4">强大功能，简单操作</h2>
+                <p class="text-gray-600 max-w-2xl mx-auto">让每个人都能成为浏览器功能的定制者，释放无限可能</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                <div class="bg-light p-8 rounded-xl card-hover">
+                    <div class="w-14 h-14 bg-primary/10 rounded-lg flex items-center justify-center mb-6">
+                        <i class="fa fa-magic text-2xl text-primary"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">自然语言生成脚本</h3>
+                    <p class="text-gray-600">只需用中文描述你想要实现的功能，AI 就能自动生成完整、可直接运行的用户脚本代码。</p>
                 </div>
-                <div class="feature-card">
-                    <div class="feature-icon">☁️</div>
-                    <h3>云端脚本库</h3>
-                    <p>所有脚本保存在云端，自动同步到所有设备，永久可重复使用</p>
+                <div class="bg-light p-8 rounded-xl card-hover">
+                    <div class="w-14 h-14 bg-primary/10 rounded-lg flex items-center justify-center mb-6">
+                        <i class="fa fa-play text-2xl text-primary"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">一键运行使用</h3>
+                    <p class="text-gray-600">生成的脚本无需复杂配置，点击运行即可在当前页面生效，立即体验你想要的功能。</p>
                 </div>
-                <div class="feature-card">
-                    <div class="feature-icon">🎯</div>
-                    <h3>智能页面匹配</h3>
-                    <p>基于@match规则自动识别页面，只在目标网站执行，高效精准</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">📊</div>
-                    <h3>实时状态反馈</h3>
-                    <p>徽章显示已执行脚本数，一目了然了解当前页面增强情况</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">🔒</div>
-                    <h3>安全执行环境</h3>
-                    <p>独立环境运行脚本，支持绕过CSP限制，确保正常执行</p>
-                </div>
-                <div class="feature-card">
-                    <div class="feature-icon">⚡</div>
-                    <h3>轻量高效</h3>
-                    <p>扩展体积小，后台智能加载，不影响浏览器性能</p>
+                <div class="bg-light p-8 rounded-xl card-hover">
+                    <div class="w-14 h-14 bg-primary/10 rounded-lg flex items-center justify-center mb-6">
+                        <i class="fa fa-book text-2xl text-primary"></i>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">脚本库管理</h3>
+                    <p class="text-gray-600">支持将常用脚本保存到本地脚本库，随时调用、编辑和管理，打造你的专属工具集合。</p>
                 </div>
             </div>
         </div>
     </section>
 
-    <section id="how-it-works" class="how-it-works">
-        <div class="container">
-            <h2 class="section-title">工作原理</h2>
-            <div class="steps">
-                <div class="step">
-                    <div class="step-number">1</div>
-                    <div class="step-content">
-                        <h3>页面加载</h3>
-                        <p>当你访问网页时，扩展自动启动并开始工作</p>
+    <!-- Examples Section -->
+    <section id="examples" class="py-20 bg-gray-50">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="text-3xl md:text-4xl font-bold mb-4">使用示例</h2>
+                <p class="text-gray-600 max-w-2xl mx-auto">看看用户都用 AI 脚本生成助手实现了哪些有趣的功能</p>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-12">
+                <div class="card-hover flex flex-col h-full">
+                    <div class="bg-light rounded-xl overflow-hidden mb-6 flex-grow flex items-center justify-center p-4">
+                        <img src="example/链家网展示得房率.png" alt="链家得房率计算" class="max-h-64 w-auto cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal(this.src, this.alt)">
+                    </div>
+                    <div class="mt-auto">
+                        <h3 class="text-xl font-bold mb-2">得房率计算</h3>
+                        <p class="text-gray-600">用户需求："自动计算并显示链家房源的得房率，用套内面积除以建筑面积"</p>
                     </div>
                 </div>
-                <div class="step">
-                    <div class="step-number">2</div>
-                    <div class="step-content">
-                        <h3>脚本获取</h3>
-                        <p>从云端服务器获取所有可用的.user.js脚本列表</p>
+                <div class="card-hover flex flex-col h-full">
+                    <div class="bg-light rounded-xl overflow-hidden mb-6 flex-grow flex items-center justify-center p-4">
+                        <img src="example/opencode批量操作限额.png" alt="批量操作限额" class="max-h-64 w-auto cursor-pointer hover:opacity-90 transition-opacity" onclick="openImageModal(this.src, this.alt)">
                     </div>
-                </div>
-                <div class="step">
-                    <div class="step-number">3</div>
-                    <div class="step-content">
-                        <h3>规则匹配</h3>
-                        <p>解析每个脚本的@match规则，判断是否适用于当前页面</p>
-                    </div>
-                </div>
-                <div class="step">
-                    <div class="step-number">4</div>
-                    <div class="step-content">
-                        <h3>智能执行</h3>
-                        <p>在页面主环境中执行匹配的脚本，并更新徽章显示执行数量</p>
+                    <div class="mt-auto">
+                        <h3 class="text-xl font-bold mb-2">opencode批量操作限额</h3>
+                        <p class="text-gray-600">用户需求："批量为 OpenCode 平台上的所有项目设置月度消费限额"</p>
                     </div>
                 </div>
             </div>
         </div>
     </section>
 
-    <section id="examples" class="examples">
-        <div class="container">
-            <h2 class="section-title">应用案例</h2>
-            <p class="section-desc">查看 AI Assistant Chrome 在实际场景中的强大应用</p>
-            <div class="examples-grid">
-                <div class="example-card">
-                    <div class="example-image">
-                        <img src="example/链家网展示得房率.png" alt="链家网展示得房率">
-                    </div>
-                    <div class="example-content">
-                        <h3>🏠 链家网 - 展示得房率</h3>
-                        <p>自动在链家网房源页面展示详细的得房率信息，帮助用户更直观地了解房源实际使用面积</p>
-                    </div>
-                </div>
-                <div class="example-card">
-                    <div class="example-image">
-                        <img src="example/链家网上任房主房屋年限.png" alt="链家网房屋年限信息">
-                    </div>
-                    <div class="example-content">
-                        <h3>🏘️ 链家网 - 房屋年限信息</h3>
-                        <p>自动显示房源的上次交易时间和房屋年限，让购房决策更加明智</p>
-                    </div>
-                </div>
-                <div class="example-card">
-                    <div class="example-image">
-                        <img src="example/opencode统计月度账单.png" alt="OpenCode统计月度账单">
-                    </div>
-                    <div class="example-content">
-                        <h3>📊 OpenCode - 统计月度账单</h3>
-                        <p>自动统计并展示 OpenCode 平台的月度账单数据，方便用户了解使用情况</p>
-                    </div>
-                </div>
-                <div class="example-card">
-                    <div class="example-image">
-                        <img src="example/opencode批量操作限额.png" alt="OpenCode批量操作限额">
-                    </div>
-                    <div class="example-content">
-                        <h3>⚡ OpenCode - 批量操作限额</h3>
-                        <p>在批量操作时智能提示限额信息，避免超出配额限制</p>
-                    </div>
-                </div>
+    <!-- Download Section -->
+    <section id="download" class="py-20 bg-gradient-to-r from-primary to-secondary text-white">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <h2 class="text-3xl md:text-4xl font-bold mb-6">立即下载体验</h2>
+            <p class="text-white/90 max-w-2xl mx-auto mb-10 text-lg">
+                释放浏览器的无限可能，用自然语言创造属于你的上网工具
+            </p>
+            <a href="AI-Assistant-Chrome.zip" class="bg-white text-primary hover:bg-gray-50 px-10 py-4 rounded-lg font-medium shadow-xl hover:shadow-white/20 inline-flex items-center text-lg">
+                <i class="fa fa-download mr-3"></i>
+                下载 Chrome 插件 (v1.0)
+            </a>
+            <div class="mt-8 text-white/80 text-sm">
+                <p class="mb-2">💡 安装提示：下载后解压文件，在 Chrome 扩展程序页面开启开发者模式，加载已解压的扩展程序即可。</p>
+                <p>支持 Chrome、Edge、360 极速浏览器等所有 Chromium 内核浏览器</p>
             </div>
         </div>
     </section>
 
-    <section id="install" class="install">
-        <div class="container">
-            <h2 class="section-title">安装使用</h2>
-            <div class="install-steps">
-                <div class="install-step">
-                    <div class="install-step-number">步骤 1</div>
-                    <h3>下载扩展</h3>
-                    <p>从本项目下载extension文件夹，或直接下载最新的发布版本</p>
-                </div>
-                <div class="install-step">
-                    <div class="install-step-number">步骤 2</div>
-                    <h3>打开扩展管理</h3>
-                    <p>在Chrome浏览器中访问 <code>chrome://extensions/</code></p>
-                </div>
-                <div class="install-step">
-                    <div class="install-step-number">步骤 3</div>
-                    <h3>启用开发者模式</h3>
-                    <p>在页面右上角开启"开发者模式"开关</p>
-                </div>
-                <div class="install-step">
-                    <div class="install-step-number">步骤 4</div>
-                    <h3>加载扩展</h3>
-                    <p>点击"加载已解压的扩展程序"，选择extension文件夹</p>
-                </div>
-                <div class="install-step">
-                    <div class="install-step-number">步骤 5</div>
-                    <h3>开始使用</h3>
-                    <p>访问任意网页，扩展会自动加载并执行匹配的脚本</p>
-                </div>
-            </div>
-            <div class="install-note">
-                <h4>注意事项</h4>
-                <ul>
-                    <li>扩展需要访问互联网以下载脚本</li>
-                    <li>首次使用时可能需要配置脚本服务器地址</li>
-                    <li>点击浏览器工具栏中的扩展图标可查看详细信息和操作面板</li>
-                    <li>脚本更新后会自动生效，无需重新安装扩展</li>
-                </ul>
-            </div>
-        </div>
-    </section>
-
-    <section id="download" class="download">
-        <div class="container">
-            <h2 class="section-title">立即获取</h2>
-            <p class="download-desc">开始使用AI Assistant Chrome，让浏览器自动化变得简单</p>
-            <div class="download-actions">
-                <a href="AI-Assistant-Chrome.zip" class="btn-download" download>
-                    <span class="btn-icon">📦</span>
-                    <span class="btn-text">
-                        <span class="btn-title">下载插件</span>
-                        <span class="btn-subtitle">AI Assistant Chrome.zip</span>
-                    </span>
-                </a>
-            </div>
-            <div class="download-info">
-                <p>版本：1.0 | 支持：Chrome 88+ | 大小：55KB</p>
-            </div>
-        </div>
-    </section>
-
-    <footer class="footer">
-        <div class="container">
-            <div class="footer-content">
-                <div class="footer-brand">
-                    <img src="../extension/icon48.png" alt="AI Assistant Logo">
-                    <span>AI Assistant Chrome</span>
-                </div>
-                <p class="footer-desc">智能脚本管理助手，让浏览器自动化变得简单</p>
-            </div>
-            <div class="footer-bottom">
-                <p>&copy; 2026 AI Assistant Chrome. All rights reserved.</p>
-            </div>
-        </div>
+    <!-- Footer -->
+    <footer class="py-8 bg-white text-center text-gray-600 text-sm">
+        <p>© 2024 AI Assistant Chrome. All rights reserved.</p>
     </footer>
+
+    <!-- Image Modal -->
+    <div id="imageModal" class="fixed inset-0 bg-black/80 z-[100] hidden flex items-center justify-center p-4" onclick="closeImageModal()">
+        <div class="relative max-w-5xl max-h-[90vh]">
+            <button class="absolute -top-10 right-0 text-white text-3xl cursor-pointer hover:text-gray-300 transition-colors" onclick="closeImageModal()">
+                <i class="fa fa-times"></i>
+            </button>
+            <img id="modalImage" src="" alt="" class="max-w-full max-h-[90vh] rounded-lg">
+        </div>
+    </div>
+
+    <script>
+        function openImageModal(src, alt) {
+            const modal = document.getElementById('imageModal');
+            const modalImg = document.getElementById('modalImage');
+            modalImg.src = src;
+            modalImg.alt = alt;
+            modal.classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeImageModal() {
+            const modal = document.getElementById('imageModal');
+            modal.classList.add('hidden');
+            document.body.style.overflow = 'auto';
+        }
+    </script>
+    <script src="../extension/content_ai_assistant.js"></script>
+    <style>
+        .hero-ai-panel-visible {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding-top: 40px !important;
+        }
+        .hero-ai-panel-visible #ai-panel {
+            display: block !important;
+            position: relative !important;
+            top: auto !important;
+            right: auto !important;
+            width: 100% !important;
+            max-width: 32rem !important;
+            margin: 0 auto !important;
+        }
+        .hero-ai-panel-visible #ai-close-btn {
+            display: none !important;
+        }
+        #hero-back-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 20px;
+            background: #f3f4f6;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #374151;
+            margin: 0 auto 12px;
+            transition: background 0.2s;
+        }
+        #hero-back-btn:hover {
+            background: #e5e7eb;
+        }
+    </style>
+    <script>
+        (function() {
+            var aiPanel = document.getElementById('ai-panel');
+            if (aiPanel) aiPanel.classList.remove('show');
+
+            var container = document.getElementById('hero-img-container');
+            var wrapper = document.getElementById('hero-img-wrapper');
+            var heroImg = document.querySelector('img[alt="插件主界面"]');
+            if (!heroImg || !container) return;
+
+            heroImg.style.cursor = 'pointer';
+            heroImg.addEventListener('click', function() {
+                container.style.minHeight = container.offsetHeight + 'px';
+                wrapper.style.visibility = 'hidden';
+                wrapper.style.position = 'absolute';
+                container.classList.add('hero-ai-panel-visible');
+
+                var backBtn = document.createElement('button');
+                backBtn.id = 'hero-back-btn';
+                backBtn.innerHTML = '<i class="fa fa-arrow-left"></i> 返回主界面';
+                container.insertBefore(backBtn, container.firstChild);
+
+                var panel = document.getElementById('ai-panel');
+                if (panel) panel.classList.add('show');
+
+                function returnToMain() {
+                    container.classList.remove('hero-ai-panel-visible');
+                    container.style.minHeight = '';
+                    var backBtnEl = document.getElementById('hero-back-btn');
+                    if (backBtnEl) backBtnEl.remove();
+                    wrapper.style.visibility = '';
+                    wrapper.style.position = '';
+                    var panel = document.getElementById('ai-panel');
+                    if (panel) panel.classList.remove('show');
+                    var closeBtn = document.getElementById('ai-close-btn');
+                    if (closeBtn) closeBtn.removeEventListener('click', returnToMain);
+                }
+
+                backBtn.addEventListener('click', returnToMain);
+                
+                var closeBtn = document.getElementById('ai-close-btn');
+                if (closeBtn) closeBtn.addEventListener('click', returnToMain);
+            });
+        })();
+    </script>
 </body>
 </html>

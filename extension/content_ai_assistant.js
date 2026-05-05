@@ -1034,6 +1034,12 @@ ${contextInfo}${existingScriptContext}`;
         const script = getCurrentScript();
         if (!script) return;
 
+        const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
+        if (!isChromeExtension) {
+            alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 AI Assistant 扩展插件后再使用此功能。');
+            return;
+        }
+
         let codeToRun = script;
         if (script.includes('// ==UserScript==')) {
             const match = script.match(/\/\/\s*==\/UserScript==\s*\n([\s\S]*)/);
@@ -1306,7 +1312,12 @@ ${contextInfo}${existingScriptContext}`;
                              await handleModifyScript(content, scriptName);
                              scriptLibraryDiv.classList.remove('show');
                          } else if (action === 'run') {
-                             let codeToRun = content;
+                              const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
+                              if (!isChromeExtension) {
+                                  alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 AI Assistant 扩展插件后再使用此功能。');
+                                  return;
+                              }
+                              let codeToRun = content;
                              if (content.includes('// ==UserScript==')) {
                                  const match = content.match(/\/\/\s*==\/UserScript==\s*\n([\s\S]*)/);
                                  if (match) codeToRun = match[1];
@@ -1899,6 +1910,11 @@ ${contextInfo}${existingScriptContext}`;
             };
             
             refBtn.onclick = () => {
+                const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
+                if (!isChromeExtension) {
+                    alert('引用功能需要在 Chrome 扩展中使用，请先下载安装 AI Assistant 扩展插件后再使用此功能。');
+                    return;
+                }
                 const textContent = currentEl.textContent || currentEl.innerText || '';
                 const match = textContent.match(/\S+/);
                 const defaultDesc = match ? match[0] : '';

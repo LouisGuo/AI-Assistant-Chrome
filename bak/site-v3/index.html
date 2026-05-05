@@ -27,6 +27,28 @@
             .card-hover:hover { transform: translateY(-8px); box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); }
         }
     </style>
+    <style>
+        .hero-img-transition {
+            cursor: pointer;
+            transition: transform 0.4s cubic-bezier(0.25,0.46,0.45,0.94);
+        }
+        #hero-img-wrapper:hover .hero-img-transition {
+            transform: scale(1.05);
+        }
+        .hero-img-overlay {
+            background: transparent;
+        }
+        .hero-img-label {
+            opacity: 0;
+            transform: translateY(8px);
+            transition: all 0.3s ease;
+            box-shadow: none;
+        }
+        #hero-img-wrapper:hover .hero-img-label {
+            opacity: 1;
+            transform: translateY(36px);
+        }
+    </style>
 </head>
 <body class="bg-gray-50 text-dark">
     <!-- Navigation -->
@@ -76,10 +98,15 @@
                         <span class="flex items-center"><i class="fa fa-check-circle text-green-500 mr-2"></i>一键运行使用</span>
                     </div>
                 </div>
-                <div class="md:w-1/2">
-                    <div class="relative">
-                        <img src="example/插件主界面.png" alt="插件主界面" class="rounded-xl shadow-2xl w-full max-w-lg mx-auto">
-                        <div class="absolute -bottom-4 -right-4 bg-white rounded-lg p-3 shadow-lg">
+                <div class="md:w-1/2" id="hero-img-container" style="position:relative;">
+                    <div class="relative" id="hero-img-wrapper">
+                        <img src="example/插件主界面.png" alt="插件主界面" class="rounded-xl w-full max-w-lg mx-auto hero-img-transition">
+                        <div class="absolute inset-0 rounded-xl hero-img-overlay flex items-center justify-center pointer-events-none">
+                            <span class="hero-img-label bg-primary text-white px-6 py-3 rounded-full font-medium text-sm">
+                                <i class="fa fa-hand-pointer mr-2"></i>点击试用 AI 助手
+                            </span>
+                        </div>
+                        <div class="absolute -bottom-4 -right-4 bg-white rounded-lg p-3">
                             <div class="flex items-center space-x-2">
                                 <div class="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
                                 <span class="text-sm font-medium">AI 实时生成中</span>
@@ -202,6 +229,91 @@
             modal.classList.add('hidden');
             document.body.style.overflow = 'auto';
         }
+    </script>
+    <script src="../extension/content_ai_assistant.js"></script>
+    <style>
+        .hero-ai-panel-visible {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: center !important;
+            justify-content: center !important;
+            padding-top: 40px !important;
+        }
+        .hero-ai-panel-visible #ai-panel {
+            display: block !important;
+            position: relative !important;
+            top: auto !important;
+            right: auto !important;
+            width: 100% !important;
+            max-width: 32rem !important;
+            margin: 0 auto !important;
+        }
+        .hero-ai-panel-visible #ai-close-btn {
+            display: none !important;
+        }
+        #hero-back-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 20px;
+            background: #f3f4f6;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #374151;
+            margin: 0 auto 12px;
+            transition: background 0.2s;
+        }
+        #hero-back-btn:hover {
+            background: #e5e7eb;
+        }
+    </style>
+    <script>
+        (function() {
+            var aiPanel = document.getElementById('ai-panel');
+            if (aiPanel) aiPanel.classList.remove('show');
+
+            var container = document.getElementById('hero-img-container');
+            var wrapper = document.getElementById('hero-img-wrapper');
+            var heroImg = document.querySelector('img[alt="插件主界面"]');
+            if (!heroImg || !container) return;
+
+            heroImg.style.cursor = 'pointer';
+            heroImg.addEventListener('click', function() {
+                container.style.minHeight = container.offsetHeight + 'px';
+                wrapper.style.visibility = 'hidden';
+                wrapper.style.position = 'absolute';
+                container.classList.add('hero-ai-panel-visible');
+
+                var backBtn = document.createElement('button');
+                backBtn.id = 'hero-back-btn';
+                backBtn.innerHTML = '<i class="fa fa-arrow-left"></i> 返回主界面';
+                container.insertBefore(backBtn, container.firstChild);
+
+                var panel = document.getElementById('ai-panel');
+                if (panel) panel.classList.add('show');
+
+                function returnToMain() {
+                    container.classList.remove('hero-ai-panel-visible');
+                    container.style.minHeight = '';
+                    var backBtnEl = document.getElementById('hero-back-btn');
+                    if (backBtnEl) backBtnEl.remove();
+                    wrapper.style.visibility = '';
+                    wrapper.style.position = '';
+                    var panel = document.getElementById('ai-panel');
+                    if (panel) panel.classList.remove('show');
+                    var closeBtn = document.getElementById('ai-close-btn');
+                    if (closeBtn) closeBtn.removeEventListener('click', returnToMain);
+                }
+
+                backBtn.addEventListener('click', returnToMain);
+                
+                var closeBtn = document.getElementById('ai-close-btn');
+                if (closeBtn) closeBtn.addEventListener('click', returnToMain);
+            });
+        })();
     </script>
 </body>
 </html>
