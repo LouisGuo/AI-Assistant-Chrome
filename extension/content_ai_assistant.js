@@ -1,0 +1,2227 @@
+(function () {
+  'use strict';
+
+  if (document.getElementById('ai-assistant-container')) {
+    const existing = document.getElementById('ai-assistant-container');
+    const panel = existing.querySelector('#ai-panel');
+    if (panel) panel.classList.toggle('show');
+    return;
+  }
+
+  const STORAGE_KEY = 'ai-assistant-scripts';
+
+  function getScriptLibrary() {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.get([STORAGE_KEY], (result) => {
+          try {
+            resolve(JSON.parse(result[STORAGE_KEY] || '[]'));
+          } catch {
+            resolve([]);
+          }
+        });
+      } catch {
+        try { resolve(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')); } catch { resolve([]); }
+      }
+    });
+  }
+
+  function saveScriptLibrary(scripts) {
+    return new Promise((resolve) => {
+      try {
+        chrome.storage.local.set({ [STORAGE_KEY]: JSON.stringify(scripts) }, resolve);
+      } catch {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(scripts)); resolve(); } catch { resolve(); }
+      }
+    });
+  }
+
+  const scriptLibraryPromise = getScriptLibrary();
+  let scriptLibrary = [];
+  scriptLibraryPromise.then(s => { scriptLibrary = s; });
+
+  function executeInMainWorld(code) {
+    return new Promise((resolve, reject) => {
+      try {
+        chrome.runtime.sendMessage({ type: 'executeInMainWorld', code }, (response) => {
+          if (chrome.runtime.lastError || !response || !response.success) {
+            reject(new Error(chrome.runtime.lastError?.message || (response && response.error) || 'Extension context invalidated, please reload the page'));
+            return;
+          }
+          resolve();
+        });
+      } catch (e) {
+        reject(new Error('Extension context invalidated, please reload the page'));
+      }
+    });
+  }
+
+const refMarkers = new Map();
+    
+    function createRefMarker(element, label, refId) {
+        const marker = document.createElement('div');
+        marker.className = 'ai-ref-marker';
+        marker.dataset.refId = refId;
+        marker.style.cssText = 'position:fixed;background:#4caf50;color:white;padding:2px 6px;border-radius:3px;font-size:11px;font-weight:500;z-index:999996;white-space:nowrap;pointer-events:none;box-shadow:0 1px 3px rgba(0,0,0,0.2);';
+        marker.textContent = label;
+        
+        element.style.outline = '2px solid #4caf50';
+        element.style.outlineOffset = '-2px';
+        
+        let rafId = null;
+        let lastTop = 0, lastLeft = 0;
+        
+        function updatePosition() {
+            const rect = element.getBoundingClientRect();
+            const markerTop = rect.top - 20;
+            const markerLeft = rect.left;
+            
+            if (Math.abs(markerTop - lastTop) > 0.5 || Math.abs(markerLeft - lastLeft) > 0.5) {
+                marker.style.top = markerTop + 'px';
+                marker.style.left = markerLeft + 'px';
+                lastTop = markerTop;
+                lastLeft = markerLeft;
+            }
+            
+            rafId = requestAnimationFrame(updatePosition);
+        }
+        
+        document.body.appendChild(marker);
+        updatePosition();
+        
+        marker._stopUpdate = () => {
+            if (rafId) cancelAnimationFrame(rafId);
+        };
+        refMarkers.set(refId, { marker, element });
+    }
+    
+    function removeRefMarker(refId) {
+        const data = refMarkers.get(refId);
+        if (data) {
+            if (data.marker && data.marker._stopUpdate) {
+                data.marker._stopUpdate();
+            }
+            if (data.marker) data.marker.remove();
+            if (data.element) {
+                data.element.style.outline = '';
+                data.element.removeAttribute('data-ai-ref-id');
+            }
+            refMarkers.delete(refId);
+        }
+    }
+
+    const container = document.createElement('div');
+    container.id = 'ai-assistant-container';
+    container.innerHTML = `
+        <style>
+            #ai-assistant-container {
+                position: fixed;
+                top: 40px;
+                right: 42px;
+                z-index: 999999;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            }
+            #ai-panel {
+                display: none;
+                position: fixed;
+                top: 80px;
+                right: 20px;
+                width: 400px;
+                background: white;
+                border-radius: 12px;
+                box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+                overflow: hidden;
+                z-index: 999997;
+            }
+            #ai-panel.show {
+                display: block;
+            }
+            #ai-header {
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                padding: 8px 15px;
+                font-weight: 600;
+                font-size: 14px;
+                cursor: grab;
+                user-select: none;
+            }
+            #ai-header:active {
+                cursor: grabbing;
+            }
+            #ai-content {
+                padding: 15px;
+            }
+            #ai-input {
+                width: 100%;
+                height: 94px;
+                border: 1px solid #e0e0e0;
+                border-radius: 8px;
+                padding: 10px;
+                font-size: 13px;
+                resize: none;
+                box-sizing: border-box;
+                font-family: inherit;
+            }
+            #ai-input:focus {
+                outline: none;
+                border-color: #667eea;
+            }
+            #ai-btn-group {
+                display: flex;
+                gap: 8px;
+                margin-top: 10px;
+            }
+            #ai-view-dom-btn {
+                padding: 10px;
+                background: #607d8b;
+                color: white;
+                border: none;
+                border-radius: 8px;
+                cursor: pointer;
+                transition: opacity 0.2s;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            #ai-view-dom-btn:hover {
+                opacity: 0.9;
+            }
+            #ai-view-dom-btn.picking {
+                animation: ai-btn-pulse 1s ease-in-out infinite;
+                background: #e91e63;
+            }
+            @keyframes ai-btn-pulse {
+                0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(233, 30, 99, 0.7); }
+                50% { transform: scale(1.1); box-shadow: 0 0 0 10px rgba(233, 30, 99, 0); }
+            }
+            #ai-generate-btn {
+                flex: 1;
+                padding: 10px;
+                background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+                color: white;
+                border: none;
+                border-radius: 8px;
+                cursor: pointer;
+                font-weight: 600;
+                font-size: 13px;
+                transition: opacity 0.2s;
+            }
+            #ai-generate-btn:hover {
+                opacity: 0.9;
+            }
+            #ai-generate-btn:disabled {
+                opacity: 0.6;
+                cursor: not-allowed;
+            }
+            #ai-output {
+                margin-top: 15px;
+                padding: 12px;
+                background: #f5f5f5;
+                border-radius: 8px;
+                font-size: 13px;
+                display: none;
+                max-height: 300px;
+                overflow: auto;
+                white-space: nowrap;
+            }
+            #ai-output.show {
+                display: block;
+            }
+            #ai-output pre {
+                white-space: pre;
+                word-wrap: normal;
+                margin: 0;
+            }
+            .ai-action-btn {
+                flex: 1;
+                padding: 8px;
+                border: none;
+                border-radius: 6px;
+                cursor: pointer;
+                font-size: 12px;
+                font-weight: 500;
+            }
+            #save-script-btn {
+                background: #4caf50;
+                color: white;
+            }
+            #view-library-btn {
+                background: #9c27b0;
+                color: white;
+            }
+            #script-library {
+                margin-top: 15px;
+                display: none;
+                max-height: 120px;
+                overflow-y: auto;
+            }
+            #script-library.show {
+                display: block;
+            }
+            #script-library::-webkit-scrollbar {
+                width: 4px;
+            }
+            #script-library::-webkit-scrollbar-track {
+                background: #f5f5f5;
+                border-radius: 2px;
+            }
+            #script-library::-webkit-scrollbar-thumb {
+                background: #ccc;
+                border-radius: 2px;
+            }
+            #script-library::-webkit-scrollbar-thumb:hover {
+                background: #aaa;
+            }
+            .script-item {
+                padding: 10px;
+                background: #f9f9f9;
+                border-radius: 6px;
+                margin-bottom: 8px;
+                font-size: 12px;
+            }
+            .script-item-name {
+                transition: transform 0.2s;
+            }
+            .script-item:hover .script-item-name {
+                transform: translateX(3px);
+            }
+            .script-item-header {
+                font-weight: 600;
+                margin-bottom: 5px;
+            }
+            .script-item-actions {
+                margin-top: 8px;
+                display: flex;
+                gap: 5px;
+            }
+            .script-item-btn {
+                padding: 4px 8px;
+                border: none;
+                border-radius: 4px;
+                cursor: pointer;
+                font-size: 11px;
+            }
+            .ai-history-tab {
+                padding: 4px 8px;
+                background: transparent;
+                border: none;
+                cursor: pointer;
+                font-size: 11px;
+                color: #888;
+                border-bottom: 2px solid transparent;
+                transition: all 0.2s;
+                white-space: nowrap;
+                flex-shrink: 0;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                vertical-align: middle;
+            }
+            .ai-history-tab:hover {
+                background: #f0f0f0;
+            }
+            .ai-history-tab.active {
+                background: white;
+                color: #667eea;
+                border-bottom-color: #667eea;
+                font-weight: 500;
+            }
+            .ai-history-status-dot {
+                width: 6px;
+                height: 6px;
+                border-radius: 50%;
+                flex-shrink: 0;
+                position: relative;
+            }
+            .ai-history-status-dot.success {
+                background: #4caf50;
+            }
+            .ai-history-status-dot.error {
+                background: #f44336;
+            }
+            .ai-history-status-dot.loading {
+                background: #667eea;
+                animation: ai-status-pulse 1.5s ease-in-out infinite;
+            }
+            @keyframes ai-status-pulse {
+                0%, 100% { 
+                    opacity: 1;
+                    background: #667eea;
+                }
+                50% { 
+                    opacity: 0.4;
+                    background: #9fa8da;
+                }
+            }
+            #ai-history-tabs {
+                overflow-x: auto;
+                overflow-y: hidden;
+            }
+            #ai-history-tabs::-webkit-scrollbar {
+                height: 4px;
+            }
+            #ai-history-tabs::-webkit-scrollbar-track {
+                background: #f5f5f5;
+                border-radius: 2px;
+            }
+            #ai-history-tabs::-webkit-scrollbar-thumb {
+                background: #ddd;
+                border-radius: 2px;
+            }
+            #ai-history-tabs::-webkit-scrollbar-thumb:hover {
+                background: #bbb;
+            }
+            .ai-history-row {
+                display: flex;
+                align-items: center;
+                justify-content: flex-start;
+                gap: 6px;
+                overflow-x: auto;
+                overflow-y: hidden;
+                white-space: nowrap;
+                padding: 0;
+                height: 100%;
+            }
+            .ai-history-row::-webkit-scrollbar {
+                height: 4px;
+            }
+            .ai-history-row::-webkit-scrollbar-track {
+                background: #f5f5f5;
+                border-radius: 2px;
+            }
+            .ai-history-row::-webkit-scrollbar-thumb {
+                background: #ddd;
+                border-radius: 2px;
+            }
+            .ai-history-row::-webkit-scrollbar-thumb:hover {
+                background: #bbb;
+            }
+            .ai-history-text {
+                font-size: 11px;
+                color: #666;
+                line-height: 16px;
+                flex-shrink: 0;
+            }
+            .ai-history-refs {
+                display: flex;
+                align-items: center;
+                gap: 4px;
+                flex-shrink: 0;
+            }
+            .ai-history-ref-tag {
+                display: inline-flex;
+                align-items: center;
+                gap: 2px;
+                padding: 1px 4px;
+                background: #e8f4fd;
+                color: #1976d2;
+                border-radius: 2px;
+                font-size: 10px;
+                cursor: pointer;
+                transition: background 0.2s;
+                flex-shrink: 0;
+            }
+            .ai-history-ref-tag:hover {
+                background: #bbdefb;
+            }
+            .ai-history-ref-icon {
+                font-size: 8px;
+            }
+            #ai-input::placeholder {
+                color: #999;
+            }
+            .delete-btn {
+                background: #f44336;
+                color: white;
+            }
+        </style>
+
+        <div id="ai-panel">
+            <div id="ai-header" style="display:flex;justify-content:space-between;align-items:center;"><span>AI Assistant</span><span id="ai-close-btn" style="cursor:pointer;font-size:18px;opacity:0.7;">✕</span></div>
+            <div id="ai-content">
+                <div id="ai-history-container" style="display:none;margin-bottom:8px;">
+                    <div id="ai-history-tabs" style="display:flex;gap:0;background:#fafafa;border-bottom:1px solid #e8e8e8;overflow-x:auto;"></div>
+                    <div id="ai-history-content" style="padding:4px 8px;background:#fafafa;border:1px solid #e8e8e8;border-top:none;height:24px;overflow-x:auto;overflow-y:hidden;display:flex;align-items:center;"></div>
+                </div>
+                <textarea id="ai-input" placeholder="描述你想要的功能，例如：帮我自动计算页面上的上次交易时间和挂牌时间差多久"></textarea>
+                <div id="ai-refs-container" style="display:none;flex-wrap:wrap;gap:6px;margin-top:8px;"></div>
+                <div id="ai-btn-group">
+                    <button id="ai-view-dom-btn" title="查看DOM元素">
+                        <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
+                    </button>
+                    <button id="ai-generate-btn">一键生成</button>
+                </div>
+                <div id="ai-output"></div>
+                <div id="ai-script-file" style="display:none;margin-top:8px;padding:6px 8px;background:#f8f9fa;border:1px solid #e1e4e8;border-radius:6px;">
+                    <div style="display:flex;align-items:center;gap:4px;">
+                        <span id="ai-script-status-dot" style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#4caf50;flex-shrink:0;" title="当前网站启用"></span>
+                        <svg width="14" height="14" viewBox="0 0 14 14" style="flex-shrink:0;">
+                            <rect x="1" y="1" width="12" height="12" rx="2" fill="#f7df1e"/>
+                            <text x="7" y="10.5" text-anchor="middle" font-size="8" font-weight="700" font-family="monospace" fill="#000">JS</text>
+                        </svg>
+                        <span id="ai-script-name" style="font-size:12px;color:#24292e;font-weight:500;cursor:pointer;flex:1;">script.user.js</span>
+                    </div>
+                </div>
+                <div id="ai-action-row" style="margin-top:10px;display:flex;gap:8px;">
+                    <button class="ai-action-btn" id="run-script-btn" style="visibility:hidden;flex:1;background:#ff9800;color:white;">运行脚本</button>
+                    <button class="ai-action-btn" id="save-to-server-btn" style="visibility:hidden;flex:0.5;background:#4caf50;color:white;">保存脚本</button>
+                    <button class="ai-action-btn" id="view-library-btn" style="flex:0.5;">查看脚本库</button>
+                </div>
+                <div id="script-library"></div>
+            </div>
+        </div>
+    `;
+
+    document.body.appendChild(container);
+    container.dataset.dragging = 'false';
+
+    const panel = container.querySelector('#ai-panel');
+    const closePanelBtn = container.querySelector('#ai-close-btn');
+    const panelHeader = container.querySelector('#ai-header');
+
+    panel.classList.add('show');
+
+    closePanelBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        panel.classList.remove('show');
+    });
+    const input = container.querySelector('#ai-input');
+    const generateBtn = container.querySelector('#ai-generate-btn');
+    const viewDomBtn = container.querySelector('#ai-view-dom-btn');
+    const output = container.querySelector('#ai-output');
+    const scriptFileDiv = container.querySelector('#ai-script-file');
+    const scriptNameSpan = container.querySelector('#ai-script-name');
+    const runBtn = container.querySelector('#run-script-btn');
+    const saveToServerBtn = container.querySelector('#save-to-server-btn');
+    const libraryBtn = container.querySelector('#view-library-btn');
+    const scriptLibraryDiv = container.querySelector('#script-library');
+    const historyContainer = container.querySelector('#ai-history-container');
+
+    let currentGeneratedScript = null;
+    let isGenerating = false;
+    let currentSessionId = null;
+    let isFirstGeneration = true;
+    let historyItems = [];
+    let currentHistoryTabIndex = 0;
+    let savedRefsData = [];
+
+    function addHistoryItem(type, text, refsData) {
+        historyItems.push({ type, text, refsData: refsData || [], status: 'loading' });
+        currentHistoryTabIndex = historyItems.length - 1;
+        renderHistoryContainer();
+    }
+
+    function updateHistoryStatus(index, status) {
+        if (index >= 0 && index < historyItems.length) {
+            historyItems[index].status = status;
+            renderHistoryContainer();
+        }
+    }
+
+    function renderHistoryContainer() {
+        if (historyItems.length === 0) {
+            historyContainer.style.display = 'none';
+            return;
+        }
+        historyContainer.style.display = 'block';
+        
+        const tabsContainer = document.getElementById('ai-history-tabs');
+        const contentContainer = document.getElementById('ai-history-content');
+        
+        tabsContainer.innerHTML = historyItems.map((item, idx) => {
+            const tabName = idx === 0 ? '需求' : `调整${idx}`;
+            const statusClass = item.status || 'loading';
+            return `<button class="ai-history-tab ${idx === currentHistoryTabIndex ? 'active' : ''}" data-tab-idx="${idx}">
+                <span class="ai-history-status-dot ${statusClass}"></span>
+                <span>${tabName}</span>
+            </button>`;
+        }).join('');
+        
+        tabsContainer.querySelectorAll('.ai-history-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                currentHistoryTabIndex = parseInt(tab.dataset.tabIdx);
+                renderHistoryContainer();
+            });
+        });
+        
+        const currentItem = historyItems[currentHistoryTabIndex];
+        let contentHTML = '<div class="ai-history-row">';
+        
+        if (currentItem.text) {
+            contentHTML += `<div class="ai-history-text">${escapeHtml(currentItem.text)}</div>`;
+        }
+        
+        if (currentItem.refsData && currentItem.refsData.length > 0) {
+            contentHTML += `<div class="ai-history-refs">`;
+            currentItem.refsData.forEach((refData, refIdx) => {
+                contentHTML += `<span class="ai-history-ref-tag" data-ref-idx="${refIdx}" data-tab-idx="${currentHistoryTabIndex}">
+                    <span class="ai-history-ref-icon">📍</span>
+                    <span>${escapeHtml(refData.desc || '引用元素')}</span>
+                </span>`;
+            });
+            contentHTML += `</div>`;
+        }
+        
+        contentHTML += '</div>';
+        
+        contentContainer.innerHTML = contentHTML || '<div style="color:#aaa;font-size:11px;text-align:center;padding:4px;">无内容</div>';
+        
+        contentContainer.querySelectorAll('.ai-history-ref-tag').forEach(tag => {
+            tag.addEventListener('click', () => {
+                const refIdx = parseInt(tag.dataset.refIdx);
+                const tabIdx = parseInt(tag.dataset.tabIdx);
+                const refData = historyItems[tabIdx].refsData[refIdx];
+                if (refData && refData.fullData) {
+                    restoreRefToInput(refData);
+                }
+            });
+        });
+    }
+
+    function restoreRefToInput(refData) {
+        const refsContainer = document.getElementById('ai-refs-container');
+        if (!refsContainer) return;
+        
+        refsContainer.style.display = 'flex';
+        
+        const fullData = refData.fullData;
+        const newRefId = 'ai_ref_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+        
+        if (fullData.selector) {
+            const element = document.querySelector(fullData.selector);
+            if (element) {
+                element.setAttribute('data-ai-ref-id', newRefId);
+                createRefMarker(element, fullData.desc, newRefId);
+            }
+        }
+        
+        const refTag = document.createElement('span');
+        refTag.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:#e3f2fd;color:#1976d2;border-radius:4px;font-size:12px;cursor:default;';
+        refTag.textContent = fullData.desc || '引用元素';
+        refTag.dataset.content = fullData.content || '';
+        refTag.dataset.selector = fullData.selector || '';
+        refTag.dataset.tab = fullData.tab || 'outerHTML';
+        refTag.dataset.meta = fullData.meta ? JSON.stringify(fullData.meta) : '';
+        refTag.dataset.unique = fullData.meta && fullData.meta.isUnique ? 'true' : 'false';
+        refTag.dataset.refId = newRefId;
+        
+        const uniqueBadge = document.createElement('span');
+        uniqueBadge.style.cssText = 'font-size:10px;padding:1px 4px;border-radius:3px;' + 
+            (fullData.meta && fullData.meta.isUnique ? 'background:#4caf50;color:white;' : 'background:#ff9800;color:white;');
+        uniqueBadge.textContent = fullData.meta && fullData.meta.isUnique ? '唯一' : (fullData.meta && fullData.meta.matchCount ? fullData.meta.matchCount + '个' : '多个');
+        refTag.insertBefore(uniqueBadge, refTag.firstChild.nextSibling);
+        
+        const delBtn = document.createElement('span');
+        delBtn.style.cssText = 'cursor:pointer;margin-left:4px;font-size:14px;line-height:1;';
+        delBtn.textContent = '×';
+        delBtn.onclick = (e) => {
+            e.stopPropagation();
+            removeRefMarker(refTag.dataset.refId);
+            refTag.remove();
+            if (refsContainer.children.length === 0) {
+                refsContainer.style.display = 'none';
+            }
+        };
+        refTag.appendChild(delBtn);
+        
+        refTag.onclick = () => {
+            const contentPanel = document.createElement('div');
+            contentPanel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:70%;max-width:700px;height:60%;background:white;border-radius:12px;box-shadow:0 4px 30px rgba(0,0,0,0.3);z-index:999998;display:flex;flex-direction:column;overflow:hidden;';
+            
+            const header = document.createElement('div');
+            header.style.cssText = 'background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:12px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;';
+            header.innerHTML = '<span>' + (refTag.dataset.selector || '引用内容') + ' (' + refTag.dataset.tab + ') </span>';
+            
+            const closeBtn = document.createElement('span');
+            closeBtn.style.cssText = 'cursor:pointer;font-size:20px;line-height:1;';
+            closeBtn.textContent = '✕';
+            closeBtn.onclick = () => contentPanel.remove();
+            header.appendChild(closeBtn);
+            
+            contentPanel.appendChild(header);
+            
+            if (refTag.dataset.tab === 'screenshot') {
+                const imgContainer = document.createElement('div');
+                imgContainer.style.cssText = 'flex:1;overflow:auto;padding:12px;display:flex;align-items:flex-start;justify-content:center;background:#f5f5f5;';
+                
+                const img = document.createElement('img');
+                img.style.cssText = 'max-width:100%;border:1px solid #ddd;box-shadow:0 2px 8px rgba(0,0,0,0.1);';
+                img.src = refTag.dataset.content;
+                imgContainer.appendChild(img);
+                contentPanel.appendChild(imgContainer);
+            } else {
+                const textarea = document.createElement('textarea');
+                textarea.style.cssText = 'flex:1;width:100%;padding:12px;border:none;font-size:12px;font-family:Monaco,Menlo,Consolas,monospace;resize:none;box-sizing:border-box;line-height:1.5;';
+                textarea.value = refTag.dataset.content;
+                textarea.readOnly = true;
+                contentPanel.appendChild(textarea);
+            }
+            
+            document.body.appendChild(contentPanel);
+            
+            const escHandler = (e) => {
+                if (e.key === 'Escape') {
+                    contentPanel.remove();
+                    document.removeEventListener('keydown', escHandler);
+                }
+            };
+            document.addEventListener('keydown', escHandler);
+        };
+        
+        refsContainer.appendChild(refTag);
+        
+        showNotification(`已恢复引用: ${fullData.desc}`);
+    }
+
+    function getCurrentRefsData() {
+        const refsContainer = document.getElementById('ai-refs-container');
+        if (!refsContainer || refsContainer.children.length === 0) return [];
+        return Array.from(refsContainer.children).map(ref => {
+            let desc = ref.textContent.replace(/[×✕]/g, '').trim();
+            desc = desc.replace(/唯一$|\d+个$/, '').trim();
+            return {
+                desc: desc || '引用元素',
+                content: ref.dataset.content || '',
+                selector: ref.dataset.selector || '',
+                tab: ref.dataset.tab || 'outerHTML',
+                meta: ref.dataset.meta || '',
+                refId: ref.dataset.refId || '',
+                fullData: {
+                    desc: desc || '引用元素',
+                    content: ref.dataset.content || '',
+                    tab: ref.dataset.tab || 'outerHTML',
+                    selector: ref.dataset.selector || '',
+                    meta: ref.dataset.meta ? JSON.parse(ref.dataset.meta) : null
+                }
+            };
+        });
+    }
+
+    function getCurrentRefsText() {
+        const refsData = getCurrentRefsData();
+        return refsData.map(ref => ref.desc);
+    }
+
+    function clearCurrentInputAndRefs() {
+        input.value = '';
+        const refsContainer = document.getElementById('ai-refs-container');
+        if (refsContainer) {
+            Array.from(refsContainer.children).forEach(ref => {
+                const refId = ref.dataset.refId;
+                if (refId) removeRefMarker(refId);
+                ref.remove();
+            });
+            refsContainer.style.display = 'none';
+        }
+    }
+
+    function sleep(ms) {
+        return new Promise(resolve => setTimeout(resolve, ms));
+    }
+
+    function makeDraggable(element, handle) {
+        let dragStarted = false;
+        let startX = 0;
+        let startY = 0;
+        let initialLeft = 0;
+        let initialTop = 0;
+
+        handle.addEventListener('mousedown', (e) => {
+            if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+            
+            dragStarted = false;
+            startX = e.clientX;
+            startY = e.clientY;
+            
+            const rect = element.getBoundingClientRect();
+            initialLeft = rect.left;
+            initialTop = rect.top;
+            
+            const onMove = (moveEvent) => {
+                const deltaX = moveEvent.clientX - startX;
+                const deltaY = moveEvent.clientY - startY;
+                
+                if (!dragStarted && (Math.abs(deltaX) > 5 || Math.abs(deltaY) > 5)) {
+                    dragStarted = true;
+                    element.style.right = 'auto';
+                    element.style.bottom = 'auto';
+                    element.dataset.dragging = 'true';
+                }
+                
+                if (dragStarted) {
+                    let newLeft = Math.max(0, Math.min(initialLeft + deltaX, window.innerWidth - element.offsetWidth));
+                    let newTop = Math.max(0, Math.min(initialTop + deltaY, window.innerHeight - element.offsetHeight));
+                    element.style.left = newLeft + 'px';
+                    element.style.top = newTop + 'px';
+                }
+            };
+            
+            const onUp = () => {
+                setTimeout(() => {
+                    element.dataset.dragging = 'false';
+                }, 10);
+                document.removeEventListener('mousemove', onMove);
+                document.removeEventListener('mouseup', onUp);
+            };
+            
+            document.addEventListener('mousemove', onMove);
+            document.addEventListener('mouseup', onUp);
+        });
+    }
+
+    makeDraggable(panel, panelHeader);
+
+    async function streamText(text, element) {
+        const pre = document.createElement('pre');
+        element.innerHTML = '';
+        element.appendChild(pre);
+        
+        for (let i = 0; i < text.length; i++) {
+            if (!isGenerating) {
+                pre.textContent = text;
+                break;
+            }
+            pre.textContent += text[i];
+            element.scrollTop = element.scrollHeight;
+            if (i % 2 === 0) {
+                await sleep(3 + Math.random() * 8);
+            }
+        }
+        return text;
+    }
+
+    viewDomBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        window.aiAssistant.showDomPanel();
+    });
+
+generateBtn.addEventListener('click', async () => {
+        const prompt = input.value.trim();
+        if (!prompt) {
+            alert(isFirstGeneration ? '请输入你的需求' : '请输入调整内容');
+            return;
+        }
+
+        const currentRefsData = getCurrentRefsData();
+        const currentRefsText = currentRefsData.map(ref => ref.desc);
+        const itemText = prompt;
+        const itemType = isFirstGeneration ? '需求' : '调整';
+
+        const existingScript = scriptFileDiv.style.display !== 'none' ? scriptFileDiv.dataset.script : '';
+        const hasExistingScript = existingScript && existingScript.length > 0;
+        const isReusingSession = hasExistingScript && currentSessionId;
+
+        console.log('[AI Assistant] 开始生成脚本，类型:', itemType);
+        console.log('[AI Assistant] 文本:', prompt);
+        console.log('[AI Assistant] 引用:', currentRefsText);
+
+        isGenerating = true;
+        generateBtn.disabled = true;
+        generateBtn.textContent = '生成中...';
+        output.classList.add('show');
+        output.innerHTML = '<textarea readonly data-fullscreen="false" style="width:100%;min-height:150px;max-height:400px;border:none;background:#f5f5f5;font-family:Monaco,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical;box-sizing:border-box;overflow:auto;white-space:pre;word-wrap:normal;margin:0;padding:12px;border-radius:8px;">正在连接AI模型...</textarea>';
+        const initTextarea = output.querySelector('textarea');
+        initTextarea.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            if (initTextarea.dataset.fullscreen === 'true') {
+                initTextarea.style.cssText = 'width:100%;min-height:150px;max-height:400px;border:none;background:#f5f5f5;font-family:Monaco,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical;box-sizing:border-box;overflow:auto;white-space:pre;word-wrap:normal;margin:0;padding:12px;border-radius:8px;';
+                initTextarea.dataset.fullscreen = 'false';
+            } else {
+                initTextarea.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:999999;background:#fff;font-family:Monaco,Menlo,Consolas,monospace;font-size:14px;line-height:1.6;resize:none;box-sizing:border-box;overflow:auto;white-space:pre;word-wrap:normal;padding:20px;border:none;';
+                initTextarea.dataset.fullscreen = 'true';
+            }
+        });
+
+        const refsContainer = document.getElementById('ai-refs-container');
+        let contextInfo = '';
+        
+        if (refsContainer && refsContainer.children.length > 0) {
+            contextInfo = '\n\n## 参考元素信息：\n';
+            Array.from(refsContainer.children).forEach((ref, idx) => {
+                const content = ref.dataset.content || '';
+                const selector = ref.dataset.selector || '';
+                const tab = ref.dataset.tab || '';
+                const metaStr = ref.dataset.meta || '';
+                const isUnique = ref.dataset.unique === 'true';
+                
+                let meta = null;
+                try { meta = JSON.parse(metaStr); } catch {}
+                
+                contextInfo += `\n### 元素 ${idx + 1}: "${ref.textContent.replace(/[×✕]/g, '').trim()}"`;
+                
+                if (meta) {
+                    contextInfo += `\n- **推荐选择器**: ${meta.uniqueSelector || meta.simpleSelector}`;
+                    contextInfo += `\n- **XPath**: ${meta.xpath}`;
+                    contextInfo += `\n- **唯一性**: ${meta.isUnique ? '唯一定位' : '有' + meta.matchCount + '个匹配，需要进一步筛选'}`;
+                    contextInfo += `\n- **标签**: ${meta.tagName}`;
+                    contextInfo += `\n- **可见**: ${meta.isVisible ? '是' : '否'}`;
+                    contextInfo += `\n- **可交互**: ${meta.isInteractive ? '是' : '否'}`;
+                    if (meta.textPreview) contextInfo += `\n- **文本预览**: "${meta.textPreview}"`;
+                    if (meta.parentInfo) {
+                        contextInfo += `\n- **父元素**: ${meta.parentInfo.tag}${meta.parentInfo.id ? '#' + meta.parentInfo.id : ''}`;
+                    }
+                    const keyAttrs = Object.keys(meta.attrs).filter(a => 
+                        a.startsWith('data-') || a === 'id' || a === 'name' || a === 'role' || a === 'type' || a === 'href' || a === 'src' || a === 'class'
+                    ).slice(0, 5);
+                    if (keyAttrs.length > 0) {
+                        contextInfo += `\n- **关键属性**: ${keyAttrs.map(a => `${a}="${meta.attrs[a].substring(0, 50)}"`).join(', ')}`;
+                    }
+                }
+                
+                function cleanStyleTags(html) {
+            return html.replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
+        }
+
+        if (tab === 'screenshot' && content.startsWith('data:image')) {
+            contextInfo += `\n- **截图**: base64图片，长度: ${content.length}字符`;
+        } else if (tab === 'locator') {
+            contextInfo += `\n- **完整定位信息**: ${content}`;
+        } else {
+            const cleanedContent = (tab === 'outerHTML' || tab === 'innerHTML') ? cleanStyleTags(content) : content;
+            contextInfo += `\n- **${tab}**: ${cleanedContent}`;
+        }
+            });
+        }
+
+const systemPrompt = `你是一个用户脚本生成助手。用户会描述他们想要的功能，你需要生成完整的用户脚本代码。
+
+重要说明：
+- 这个脚本将在浏览器用户脚本管理器中运行
+- 请使用标准的 JavaScript 和 DOM API，避免使用油猴特有的 GM_* API
+- 如果需要跨域请求，请通过注入 script 标签或使用页面原生 fetch 来实现
+
+要求：
+1. 生成的脚本必须是完整、可运行的用户脚本，包含完整的 UserScript 元数据块
+2. 代码要简洁、高效、兼容性好
+3. 使用现代 JavaScript 语法，兼容主流浏览器
+4. 添加适当的注释说明
+5. 如果用户提到了具体的网站，请在 @match 中添加对应的域名
+6. 直接输出代码，不需要额外的解释文字
+7. 确保代码中的引号、括号等符号都正确配对
+8. 字符串中的特殊字符需要正确转义`;
+
+        let existingScriptContext = '';
+        if (existingScript) {
+            existingScriptContext = `\n\n## 当前已有脚本内容：\n以下是当前已生成的脚本内容，请根据用户的新需求对这份脚本进行修改或完善：\n\n\`\`\`javascript\n${existingScript}\n\`\`\`\n\n请根据用户需求，基于当前脚本进行改进，输出一份完整的新脚本。`;
+        }
+
+        const userMessage = `请帮我生成一个用户脚本，功能需求如下：
+
+${prompt}
+
+## 当前页面信息：
+- URL: ${window.location.href}
+- 标题: ${document.title || '(无标题)'}
+${contextInfo}${existingScriptContext}`;
+
+        const totalInputLength = systemPrompt.length + userMessage.length;
+        if (totalInputLength > 2000000) {
+            alert(`输入内容太长（${totalInputLength}字符），超过200万字符限制。请减少引用的DOM元素数量或选择内容更少的元素。`);
+            isGenerating = false;
+            generateBtn.disabled = false;
+            generateBtn.textContent = isFirstGeneration ? '一键生成' : '调整一下';
+            return;
+        }
+
+        addHistoryItem(itemType, itemText, currentRefsData);
+        const currentHistoryIndex = historyItems.length - 1;
+        clearCurrentInputAndRefs();
+
+        try {
+            console.log('[AI Assistant] 调用 API...');
+            const result = await callOpenCodeAPI(systemPrompt, userMessage, output, isReusingSession ? currentSessionId : null);
+            currentGeneratedScript = result.content;
+            currentSessionId = result.sessionId;
+            console.log('[AI Assistant] API返回sessionId:', result.sessionId);
+            console.log('[AI Assistant] API 调用成功，生成内容:', currentGeneratedScript);
+            console.log('[AI Assistant] Session ID:', currentSessionId);
+            runBtn.style.visibility = 'visible';
+            saveToServerBtn.style.visibility = 'visible';
+            
+            const extractedScript = extractScriptFromContent(currentGeneratedScript);
+            console.log('[AI Assistant] 提取的脚本:', extractedScript ? extractedScript.substring(0, 200) : 'null');
+            if (extractedScript) {
+                showScriptFile(extractedScript);
+            }
+
+            if (isFirstGeneration) {
+                isFirstGeneration = false;
+                input.placeholder = '输入调整内容进行调整，例如：请把显示的时间差改为小时格式';
+                input.classList.add('adjust-mode');
+            }
+            
+            generateBtn.textContent = '调整一下';
+            updateHistoryStatus(currentHistoryIndex, 'success');
+        } catch (error) {
+            console.error('[AI Assistant] API 调用失败:', error);
+            output.innerHTML = '<pre style="color: red;">生成失败: ' + error.message + '</pre>';
+            updateHistoryStatus(currentHistoryIndex, 'error');
+        } finally {
+            isGenerating = false;
+            generateBtn.disabled = false;
+        }
+    });
+
+    function extractScriptFromContent(content) {
+        if (!content) return content;
+        const codeBlockRegex = /```(?:javascript|js)?\s*([\s\S]*?)```/gi;
+        const matches = [];
+        let match;
+        while ((match = codeBlockRegex.exec(content)) !== null) {
+            let code = match[1].trim();
+            if (code) matches.push(code);
+        }
+        if (matches.length > 0) {
+            return matches[matches.length - 1];
+        }
+        return content.trim();
+    }
+
+    function extractScriptName(content) {
+        if (!content) return 'script.user.js';
+        const nameMatch = content.match(/\/\/\s*@name\s+(.+)/i);
+        if (nameMatch && nameMatch[1]) {
+            let name = nameMatch[1].trim();
+            if (!name.endsWith('.user.js')) {
+                name = name + '.user.js';
+            }
+            return name;
+        }
+        return 'script.user.js';
+    }
+
+    function showScriptFile(script) {
+        scriptFileDiv.dataset.script = script;
+        scriptNameSpan.textContent = extractScriptName(script);
+        scriptFileDiv.style.display = 'block';
+        const statusDot = document.getElementById('ai-script-status-dot');
+        if (statusDot) {
+            const isActive = shouldRunScript(script, window.location.href);
+            statusDot.style.background = isActive ? '#4caf50' : '#ccc';
+            statusDot.title = isActive ? '当前网站启用' : '当前网站未启用';
+        }
+    }
+
+    function getCurrentScript() {
+        if (scriptFileDiv.style.display !== 'none' && scriptFileDiv.dataset.script) {
+            return scriptFileDiv.dataset.script;
+        }
+        const textarea = output.querySelector('textarea');
+        const content = textarea ? textarea.value : currentGeneratedScript;
+        return extractScriptFromContent(content);
+    }
+
+    scriptNameSpan.addEventListener('click', () => {
+        const script = getCurrentScript();
+        if (!script) return;
+        
+        const fileName = extractScriptName(script);
+        const blob = new Blob([script], { type: 'text/javascript' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        
+        showNotification(`脚本 "${fileName}" 已下载`);
+    });
+
+    runBtn.addEventListener('click', async () => {
+        const script = getCurrentScript();
+        if (!script) return;
+
+        let codeToRun = script;
+        if (script.includes('// ==UserScript==')) {
+            const match = script.match(/\/\/\s*==\/UserScript==\s*\n([\s\S]*)/);
+            if (match) {
+                codeToRun = match[1];
+            }
+        }
+
+        try {
+            await executeInMainWorld(codeToRun);
+            showNotification('脚本已在当前页面运行');
+        } catch (e) {
+            alert('脚本运行出错: ' + e.message);
+            console.error(e);
+        }
+    });
+
+    saveToServerBtn.addEventListener('click', async () => {
+        const script = getCurrentScript();
+        if (!script) {
+            alert('没有可保存的脚本');
+            return;
+        }
+        if (!currentSessionId) {
+            alert('没有可用的会话，请先生成脚本');
+            return;
+        }
+
+        const scriptName = extractScriptName(script);
+        const fileName = scriptName.replace('.user.js', '');
+        saveToServerBtn.disabled = true;
+        saveToServerBtn.textContent = '保存中...';
+
+        try {
+            const serverUrl = 'https://improve-bath-unmanned.ngrok-free.dev';
+            const authHeader = 'Basic ' + btoa('oword:1qaz2wsx@E');
+            const headers = {
+                'Content-Type': 'application/json',
+                'Authorization': authHeader,
+                'ngrok-skip-browser-warning': 'true'
+            };
+
+            const msgResp = await fetch(serverUrl + '/session/' + encodeURIComponent(currentSessionId) + '/message', {
+                method: 'POST',
+                headers: headers,
+                body: JSON.stringify({
+                    parts: [{ type: 'text', text: '请把本次的用户脚本保存到项目跟目录oword文件夹内，文件名' + fileName + '.user.js' }]
+                })
+            });
+
+            if (!msgResp.ok) {
+                const errText = await msgResp.text();
+                throw new Error('发送保存指令失败: ' + msgResp.status + ' - ' + errText);
+            }
+
+            showNotification('保存指令已发送，脚本 "' + scriptName + '" 正在保存到 oword/ 目录');
+        } catch (e) {
+            alert('保存失败: ' + e.message);
+            console.error(e);
+        } finally {
+            saveToServerBtn.disabled = false;
+            saveToServerBtn.textContent = '保存脚本';
+        }
+    });
+
+    libraryBtn.addEventListener('click', () => {
+        scriptLibraryDiv.classList.toggle('show');
+        if (scriptLibraryDiv.classList.contains('show')) {
+            renderScriptLibrary();
+        }
+    });
+
+    async function handleModifyScript(scriptContent, scriptName) {
+        input.value = '';
+        isFirstGeneration = false;
+        input.placeholder = '请输入对该脚本的调整内容，例如：请把显示的时间差改为小时格式';
+        input.classList.add('adjust-mode');
+        generateBtn.textContent = '调整一下';
+
+        scriptFileDiv.dataset.script = scriptContent;
+        scriptNameSpan.textContent = scriptName + '.user.js';
+        scriptFileDiv.style.display = 'block';
+        currentGeneratedScript = scriptContent;
+
+        runBtn.style.visibility = 'visible';
+        saveToServerBtn.style.visibility = 'visible';
+
+        isGenerating = true;
+        generateBtn.disabled = true;
+        generateBtn.textContent = '总结中...';
+        output.classList.add('show');
+        output.innerHTML = '<textarea readonly data-fullscreen="false" style="width:100%;min-height:150px;max-height:400px;border:none;background:#f5f5f5;font-family:Monaco,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical;box-sizing:border-box;overflow:auto;white-space:pre;word-wrap:normal;margin:0;padding:12px;border-radius:8px;">正在连接AI模型总结脚本功能...</textarea>';
+        const initTextarea = output.querySelector('textarea');
+        initTextarea.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            if (initTextarea.dataset.fullscreen === 'true') {
+                initTextarea.style.cssText = 'width:100%;min-height:150px;max-height:400px;border:none;background:#f5f5f5;font-family:Monaco,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical;box-sizing:border-box;overflow:auto;white-space:pre;word-wrap:normal;margin:0;padding:12px;border-radius:8px;';
+                initTextarea.dataset.fullscreen = 'false';
+            } else {
+                initTextarea.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:999999;background:#fff;font-family:Monaco,Menlo,Consolas,monospace;font-size:14px;line-height:1.6;resize:none;box-sizing:border-box;overflow:auto;white-space:pre;word-wrap:normal;padding:20px;border:none;';
+                initTextarea.dataset.fullscreen = 'true';
+            }
+        });
+
+        addHistoryItem('需求', scriptName, []);
+        const currentHistoryIndex = historyItems.length - 1;
+
+        const summarizePrompt = '请总结以下用户脚本的功能逻辑，用简洁的中文描述：\n\n```javascript\n' + scriptContent + '\n```';
+
+        try {
+            const result = await callOpenCodeAPI('', summarizePrompt, output, null);
+            currentSessionId = result.sessionId;
+            updateHistoryStatus(currentHistoryIndex, 'success');
+            showNotification('脚本功能已总结，请输入调整内容');
+        } catch (error) {
+            console.error('[AI Assistant] 总结脚本失败:', error);
+            output.innerHTML = '<pre style="color: red;">总结失败: ' + error.message + '</pre>';
+            updateHistoryStatus(currentHistoryIndex, 'error');
+        } finally {
+            isGenerating = false;
+            generateBtn.disabled = false;
+            generateBtn.textContent = '调整一下';
+        }
+    }
+
+    function parseMatchPatterns(content) {
+        const patterns = [];
+        const matchRegex = /\/\/\s*@match\s+(.+)/gi;
+        let match;
+        while ((match = matchRegex.exec(content)) !== null) {
+            patterns.push(match[1].trim());
+        }
+        return patterns;
+    }
+
+    function matchUrl(pattern, url) {
+        try {
+            const urlWithoutQuery = url.split('?')[0].split('#')[0];
+            const regex = pattern
+                .replace(/[.+^${}()|[\]\\]/g, '\\$&')
+                .replace(/\*/g, '.*')
+                .replace(/\?/g, '\\?');
+            const fullRegex = new RegExp('^' + regex + '$', 'i');
+            return fullRegex.test(urlWithoutQuery);
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function shouldRunScript(content, currentUrl) {
+        const patterns = parseMatchPatterns(content);
+        if (patterns.length === 0) return true;
+        for (const pattern of patterns) {
+            if (matchUrl(pattern, currentUrl)) return true;
+        }
+        return false;
+    }
+
+    async function renderScriptLibrary() {
+        scriptLibraryDiv.innerHTML = '<div style="padding: 10px; text-align: center; color: #999;">加载中...</div>';
+        try {
+            const serverUrl = 'https://improve-bath-unmanned.ngrok-free.dev';
+            const authHeader = 'Basic ' + btoa('oword:1qaz2wsx@E');
+            const resp = await fetch(serverUrl + '/file?path=oword/', {
+                method: 'GET',
+                headers: {
+                    'Authorization': authHeader,
+                    'ngrok-skip-browser-warning': 'true'
+                }
+            });
+            if (!resp.ok) throw new Error('请求失败: ' + resp.status);
+            const files = await resp.json();
+            if (!files || files.length === 0) {
+                scriptLibraryDiv.innerHTML = '<div style="padding: 10px; text-align: center; color: #999;">暂无保存的脚本</div>';
+                return;
+            }
+
+             const jsFiles = files.filter(f => f.type === 'file' && f.name.endsWith('.user.js'));
+             const currentUrl = window.location.href;
+
+             const scriptMatchMap = {};
+             const scriptContentMap = {};
+             await Promise.all(jsFiles.map(async (file) => {
+                 try {
+                     const contentResp = await fetch(serverUrl + '/file/content?path=' + encodeURIComponent(file.path), {
+                         method: 'GET',
+                         headers: { 'Authorization': authHeader, 'ngrok-skip-browser-warning': 'true' }
+                     });
+                     if (!contentResp.ok) return;
+                     let content = await contentResp.text();
+                     try { const parsed = JSON.parse(content); if (parsed.content) content = parsed.content; } catch {}
+                     scriptMatchMap[file.path] = shouldRunScript(content, currentUrl);
+                     scriptContentMap[file.path] = content;
+                 } catch { scriptMatchMap[file.path] = false; }
+             }));
+
+              jsFiles.sort((a, b) => {
+                  const aActive = scriptMatchMap[a.path] ? 0 : 1;
+                  const bActive = scriptMatchMap[b.path] ? 0 : 1;
+                  return aActive - bActive;
+              });
+
+              scriptLibraryDiv.innerHTML = jsFiles.map(file => {
+                 const isActive = scriptMatchMap[file.path];
+                 const statusDot = isActive
+                     ? '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#4caf50;margin-right:4px;flex-shrink:0;" title="当前网站启用"></span>'
+                     : '<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:#ccc;margin-right:4px;flex-shrink:0;" title="当前网站未启用"></span>';
+                 return `
+                 <div class="script-item" data-path="${escapeHtml(file.path)}" style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
+                       <div class="script-item-name" style="display:flex;align-items:center;min-width:0;flex:1;">
+                          ${statusDot}
+                          <svg width="14" height="14" viewBox="0 0 14 14" style="flex-shrink:0;margin-right:4px;">
+                              <rect x="1" y="1" width="12" height="12" rx="2" fill="#f7df1e"/>
+                              <text x="7" y="10.5" text-anchor="middle" font-size="8" font-weight="700" font-family="monospace" fill="#000">JS</text>
+                          </svg>
+                          <span style="font-size:12px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(file.name)}</span>
+                      </div>
+                     <div style="display:flex;gap:4px;flex-shrink:0;">
+                         <button class="script-item-btn" style="background:#ff9800;color:white;" data-action="run" data-path="${escapeHtml(file.path)}">运行</button>
+                         <button class="script-item-btn" style="background:#9c27b0;color:white;" data-action="modify" data-path="${escapeHtml(file.path)}">修改</button>
+                     </div>
+                 </div>`;
+             }).join('');
+
+             function showViewPanel(filePath, content) {
+                 document.querySelectorAll('.ai-script-view-panel').forEach(p => p.remove());
+                 const viewPanel = document.createElement('div');
+                 viewPanel.className = 'ai-script-view-panel';
+                 viewPanel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:80%;max-width:900px;height:80%;background:white;border-radius:12px;box-shadow:0 4px 30px rgba(0,0,0,0.3);z-index:999998;display:flex;flex-direction:column;overflow:hidden;';
+                 const viewHeader = document.createElement('div');
+                 viewHeader.style.cssText = 'background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:12px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;';
+                 viewHeader.innerHTML = '<span>' + escapeHtml(filePath) + '</span>';
+                 const viewClose = document.createElement('span');
+                 viewClose.style.cssText = 'cursor:pointer;font-size:20px;line-height:1;';
+                 viewClose.textContent = '✕';
+                 viewClose.onclick = () => viewPanel.remove();
+                 viewHeader.appendChild(viewClose);
+                 viewPanel.appendChild(viewHeader);
+                 const viewTextarea = document.createElement('textarea');
+                 viewTextarea.style.cssText = 'flex:1;width:100%;padding:12px;border:none;font-size:12px;font-family:Monaco,Menlo,Consolas,monospace;resize:none;box-sizing:border-box;line-height:1.5;';
+                 viewTextarea.value = content;
+                 viewTextarea.readOnly = true;
+                 viewPanel.appendChild(viewTextarea);
+                 document.body.appendChild(viewPanel);
+                 const escHandler = (e) => { if (e.key === 'Escape') { viewPanel.remove(); document.removeEventListener('keydown', escHandler); } };
+                 document.addEventListener('keydown', escHandler);
+             }
+
+             scriptLibraryDiv.querySelectorAll('.script-item').forEach(item => {
+                 item.addEventListener('click', async (e) => {
+                     if (e.target.closest('.script-item-btn')) return;
+                     const filePath = item.dataset.path;
+                     const content = scriptContentMap[filePath];
+                     if (content) showViewPanel(filePath, content);
+                 });
+             });
+
+             scriptLibraryDiv.querySelectorAll('.script-item-btn').forEach(btn => {
+                 btn.addEventListener('click', async (e) => {
+                     e.stopPropagation();
+                     const action = btn.dataset.action;
+                     const filePath = btn.dataset.path;
+                     const content = scriptContentMap[filePath];
+                     if (!content) return;
+
+                     try {
+                         if (action === 'modify') {
+                             const fileName = filePath.split('/').pop();
+                             const scriptName = fileName.replace('.user.js', '');
+                             await handleModifyScript(content, scriptName);
+                             scriptLibraryDiv.classList.remove('show');
+                         } else if (action === 'run') {
+                             let codeToRun = content;
+                             if (content.includes('// ==UserScript==')) {
+                                 const match = content.match(/\/\/\s*==\/UserScript==\s*\n([\s\S]*)/);
+                                 if (match) codeToRun = match[1];
+                             }
+                             await executeInMainWorld(codeToRun);
+                             showNotification('脚本已在当前页面运行');
+                         }
+                     } catch (err) {
+                         alert('操作失败: ' + err.message);
+                         console.error(err);
+                     }
+                 });
+             });
+        } catch (e) {
+            scriptLibraryDiv.innerHTML = '<div style="padding: 10px; text-align: center; color: #f44336;">加载失败: ' + escapeHtml(e.message) + '</div>';
+            console.error(e);
+        }
+    }
+
+    let elementPicker = {
+        overlay: null,
+        tooltip: null,
+        isActive: false,
+        highlightedElement: null,
+        
+        start: function() {
+            if (this.isActive) return;
+            this.isActive = true;
+            viewDomBtn.classList.add('picking');
+            this.createOverlay();
+            this.createTooltip();
+            this.addEventListeners();
+            document.body.style.cursor = 'crosshair';
+        },
+        
+        stop: function() {
+            if (!this.isActive) return;
+            this.isActive = false;
+            viewDomBtn.classList.remove('picking');
+            this.removeEventListeners();
+            this.removeOverlay();
+            this.removeTooltip();
+            document.body.style.cursor = '';
+        },
+        
+        createOverlay: function() {
+            this.overlay = document.createElement('div');
+            this.overlay.id = 'ai-element-picker-overlay';
+            this.overlay.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:999998;';
+            document.body.appendChild(this.overlay);
+        },
+        
+        removeOverlay: function() {
+            if (this.overlay) {
+                this.overlay.remove();
+                this.overlay = null;
+            }
+        },
+        
+        createTooltip: function() {
+            this.tooltip = document.createElement('div');
+            this.tooltip.id = 'ai-element-picker-tooltip';
+            this.tooltip.style.cssText = 'position:fixed;background:rgba(0,0,0,0.8);color:white;padding:4px 8px;border-radius:4px;font-size:12px;font-family:monospace;z-index:999999;pointer-events:none;white-space:nowrap;max-width:400px;overflow:hidden;text-overflow:ellipsis;';
+            this.tooltip.style.display = 'none';
+            document.body.appendChild(this.tooltip);
+        },
+        
+        removeTooltip: function() {
+            if (this.tooltip) {
+                this.tooltip.remove();
+                this.tooltip = null;
+            }
+        },
+        
+        addEventListeners: function() {
+            this._onMouseMove = this.onMouseMove.bind(this);
+            this._onClick = this.onClick.bind(this);
+            this._onKeyDown = this.onKeyDown.bind(this);
+            document.addEventListener('mousemove', this._onMouseMove, true);
+            document.addEventListener('click', this._onClick, true);
+            document.addEventListener('keydown', this._onKeyDown, true);
+        },
+        
+        removeEventListeners: function() {
+            document.removeEventListener('mousemove', this._onMouseMove, true);
+            document.removeEventListener('click', this._onClick, true);
+            document.removeEventListener('keydown', this._onKeyDown, true);
+        },
+        
+        onMouseMove: function(e) {
+            if (!this.isActive) return;
+            e.stopPropagation();
+            
+            const el = document.elementFromPoint(e.clientX, e.clientY);
+            if (!el) return;
+            
+            if (el.id === 'ai-element-picker-overlay' || el.id === 'ai-element-picker-tooltip' || el.closest('#ai-assistant-container')) {
+                return;
+            }
+            
+            if (this.highlightedElement && this.highlightedElement !== el) {
+                if (!this.highlightedElement.hasAttribute('data-ai-ref-id')) {
+                    this.highlightedElement.style.outline = '';
+                }
+            }
+            
+            this.highlightedElement = el;
+            if (!el.hasAttribute('data-ai-ref-id')) {
+                el.style.outline = '2px solid #667eea';
+                el.style.outlineOffset = '-2px';
+            }
+            
+            this.updateTooltip(el, e.clientX, e.clientY);
+        },
+        
+        updateTooltip: function(el, x, y) {
+            const tagName = el.tagName.toLowerCase();
+            const id = el.id ? '#' + el.id : '';
+            const classes = el.className && typeof el.className === 'string' ? '.' + el.className.split(' ').filter(c => c).join('.') : '';
+            const selector = tagName + id + classes;
+            
+            this.tooltip.textContent = selector;
+            this.tooltip.style.display = 'block';
+            this.tooltip.style.left = (x + 15) + 'px';
+            this.tooltip.style.top = (y + 15) + 'px';
+            
+            const rect = this.tooltip.getBoundingClientRect();
+            if (rect.right > window.innerWidth) {
+                this.tooltip.style.left = (x - rect.width - 15) + 'px';
+            }
+            if (rect.bottom > window.innerHeight) {
+                this.tooltip.style.top = (y - rect.height - 15) + 'px';
+            }
+        },
+        
+        onClick: function(e) {
+            if (!this.isActive) return;
+            e.preventDefault();
+            e.stopPropagation();
+            
+            const el = document.elementFromPoint(e.clientX, e.clientY);
+            if (!el || el.id === 'ai-element-picker-overlay' || el.id === 'ai-element-picker-tooltip' || el.closest('#ai-assistant-container')) {
+                return;
+            }
+            
+            this.stop();
+            this.showElementPanel(el);
+        },
+        
+        onKeyDown: function(e) {
+            if (e.key === 'Escape' && this.isActive) {
+                this.stop();
+            }
+        },
+        
+        showElementPanel: function(el) {
+            let currentEl = el;
+            
+            const panel = document.createElement('div');
+            panel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:80%;max-width:900px;height:80%;background:white;border-radius:12px;box-shadow:0 4px 30px rgba(0,0,0,0.3);z-index:999998;display:flex;flex-direction:column;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;';
+            
+            const header = document.createElement('div');
+            header.style.cssText = 'background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:12px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;gap:10px;';
+            
+            const headerLeft = document.createElement('div');
+            headerLeft.style.cssText = 'display:flex;align-items:center;gap:10px;font-size:13px;';
+            
+            const parentBtn = document.createElement('button');
+            parentBtn.textContent = '↑ Parent';
+            parentBtn.style.cssText = 'padding:4px 8px;background:rgba(255,255,255,0.2);color:white;border:none;border-radius:4px;cursor:pointer;font-size:12px;font-weight:500;transition:background 0.2s;';
+            parentBtn.onmouseover = () => parentBtn.style.background = 'rgba(255,255,255,0.3)';
+            parentBtn.onmouseout = () => parentBtn.style.background = 'rgba(255,255,255,0.2)';
+            
+            const elementTitle = document.createElement('span');
+            
+            function updateHeader() {
+                const tagName = currentEl.tagName.toLowerCase();
+                const id = currentEl.id ? '#' + currentEl.id : '';
+                const classes = currentEl.className && typeof currentEl.className === 'string' ? '.' + currentEl.className.split(' ').filter(c => c).join('.') : '';
+                const selector = tagName + id + classes;
+                elementTitle.textContent = '元素: ' + selector;
+                
+                parentBtn.disabled = !currentEl.parentElement || currentEl.parentElement.tagName === 'HTML';
+                parentBtn.style.opacity = parentBtn.disabled ? '0.5' : '1';
+                parentBtn.style.cursor = parentBtn.disabled ? 'not-allowed' : 'pointer';
+            }
+            
+            updateHeader();
+            headerLeft.appendChild(parentBtn);
+            headerLeft.appendChild(elementTitle);
+            header.appendChild(headerLeft);
+            
+            const closeBtn = document.createElement('span');
+            closeBtn.style.cssText = 'cursor:pointer;font-size:20px;line-height:1;';
+            closeBtn.textContent = '✕';
+            closeBtn.onclick = () => {
+                panel.remove();
+                if (!currentEl.hasAttribute('data-ai-ref-id')) {
+                    currentEl.style.outline = '';
+                }
+            };
+            header.appendChild(closeBtn);
+            
+            const tabsContainer = document.createElement('div');
+            tabsContainer.style.cssText = 'display:flex;background:#f5f5f5;border-bottom:1px solid #e0e0e0;flex-shrink:0;';
+            
+            function getUniqueSelector(el) {
+                if (el.id) {
+                    const matches = document.querySelectorAll('#' + CSS.escape(el.id));
+                    return matches.length === 1 ? '#' + CSS.escape(el.id) : null;
+                }
+                
+                let selector = el.tagName.toLowerCase();
+                const classes = el.className && typeof el.className === 'string' 
+                    ? el.className.split(' ').filter(c => c && !c.match(/^(active|selected|hover|focus|disabled|current|open|closed|loading|hidden)$/i))
+                    : [];
+                if (classes.length > 0) {
+                    selector += '.' + classes.map(c => CSS.escape(c)).join('.');
+                }
+                
+                const matches = document.querySelectorAll(selector);
+                if (matches.length === 1) return selector;
+                
+                if (matches.length > 1) {
+                    let parent = el.parentElement;
+                    if (parent) {
+                        const parentSelector = getUniqueSelector(parent);
+                        if (parentSelector) {
+                            const childSelector = selector;
+                            const fullSelector = parentSelector + ' > ' + childSelector;
+                            const fullMatches = document.querySelectorAll(fullSelector);
+                            if (fullMatches.length === 1) return fullSelector;
+                            
+                            const siblings = Array.from(parent.children).filter(c => c.tagName === el.tagName);
+                            const index = siblings.indexOf(el);
+                            if (index >= 0) {
+                                const indexedSelector = parentSelector + ' > ' + childSelector + ':nth-of-type(' + (index + 1) + ')';
+                                const indexedMatches = document.querySelectorAll(indexedSelector);
+                                if (indexedMatches.length === 1) return indexedSelector;
+                            }
+                        }
+                    }
+                }
+                
+                for (let i = 0; i < el.attributes.length; i++) {
+                    const attr = el.attributes[i];
+                    if (attr.name.startsWith('data-') || attr.name === 'name' || attr.name === 'role' || attr.name === 'type') {
+                        const attrSelector = selector + '[' + attr.name + '="' + CSS.escape(attr.value) + '"]';
+                        const attrMatches = document.querySelectorAll(attrSelector);
+                        if (attrMatches.length === 1) return attrSelector;
+                    }
+                }
+                
+                return selector;
+            }
+
+            function getXPath(el) {
+                if (el.id) return '//*[@id="' + el.id + '"]';
+                
+                let parts = [];
+                let current = el;
+                
+                while (current && current.nodeType === Node.ELEMENT_NODE) {
+                    let part = current.tagName.toLowerCase();
+                    
+                    if (current.id) {
+                        parts.unshift('//*[@id="' + current.id + '"]');
+                        break;
+                    }
+                    
+                    const siblings = Array.from(current.parentElement ? current.parentElement.children : []).filter(c => c.tagName === current.tagName);
+                    if (siblings.length > 1) {
+                        const index = siblings.indexOf(current) + 1;
+                        part += '[' + index + ']';
+                    }
+                    
+                    parts.unshift(part);
+                    current = current.parentElement;
+                }
+                
+                return '/' + parts.join('/');
+            }
+
+            function getElementMeta(el) {
+                const uniqueSelector = getUniqueSelector(el);
+                const xpath = getXPath(el);
+                
+                const tagName = el.tagName.toLowerCase();
+                const id = el.id ? '#' + el.id : '';
+                const classes = el.className && typeof el.className === 'string' ? '.' + el.className.split(' ').filter(c => c).join('.') : '';
+                const simpleSelector = tagName + id + classes;
+                
+                const matchCount = document.querySelectorAll(simpleSelector).length;
+                const isUnique = matchCount === 1 || (uniqueSelector && document.querySelectorAll(uniqueSelector).length === 1);
+                
+                const attrsObj = {};
+                if (el.attributes) {
+                    for (let i = 0; i < el.attributes.length; i++) {
+                        const attr = el.attributes[i];
+                        attrsObj[attr.name] = attr.value;
+                    }
+                }
+                
+                const parentInfo = el.parentElement ? {
+                    tag: el.parentElement.tagName.toLowerCase(),
+                    id: el.parentElement.id || null,
+                    classes: el.parentElement.className && typeof el.parentElement.className === 'string' 
+                        ? el.parentElement.className.split(' ').filter(c => c) : [],
+                    selector: getUniqueSelector(el.parentElement) || el.parentElement.tagName.toLowerCase()
+                } : null;
+                
+                const isVisible = el.offsetWidth > 0 && el.offsetHeight > 0 && 
+                    window.getComputedStyle(el).visibility !== 'hidden' &&
+                    window.getComputedStyle(el).display !== 'none';
+                
+                const isInteractive = ['A', 'BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'LABEL'].includes(el.tagName) ||
+                    el.getAttribute('role') === 'button' ||
+                    el.onclick || 
+                    window.getComputedStyle(el).cursor === 'pointer';
+                
+                return {
+                    uniqueSelector,
+                    xpath,
+                    simpleSelector,
+                    matchCount,
+                    isUnique,
+                    tagName: el.tagName.toLowerCase(),
+                    attrs: attrsObj,
+                    parentInfo,
+                    isVisible,
+                    isInteractive,
+                    textPreview: (el.textContent || '').trim().substring(0, 50)
+                };
+            }
+
+            const tabs = [
+                { name: 'outerHTML', label: 'outerHTML' },
+                { name: 'innerHTML', label: 'innerHTML' },
+                { name: 'text', label: '文本内容' },
+                { name: 'attrs', label: '属性' },
+                { name: 'locator', label: '定位信息' },
+                { name: 'screenshot', label: '截图' }
+            ];
+            
+            let activeTab = 'outerHTML';
+            
+            const tabButtons = {};
+            tabs.forEach(tab => {
+                const btn = document.createElement('button');
+                btn.textContent = tab.label;
+                btn.style.cssText = 'padding:10px 16px;border:none;background:transparent;cursor:pointer;font-size:13px;color:#666;border-bottom:2px solid transparent;transition:all 0.2s;';
+                btn.dataset.tab = tab.name;
+                if (tab.name === activeTab) {
+                    btn.style.background = 'white';
+                    btn.style.color = '#667eea';
+                    btn.style.borderBottomColor = '#667eea';
+                }
+                btn.onclick = () => {
+                    Object.values(tabButtons).forEach(b => {
+                        b.style.background = 'transparent';
+                        b.style.color = '#666';
+                        b.style.borderBottomColor = 'transparent';
+                    });
+                    btn.style.background = 'white';
+                    btn.style.color = '#667eea';
+                    btn.style.borderBottomColor = '#667eea';
+                    activeTab = tab.name;
+                    updateContent(tab.name);
+                };
+                tabButtons[tab.name] = btn;
+                tabsContainer.appendChild(btn);
+            });
+            
+            const contentWrapper = document.createElement('div');
+            contentWrapper.style.cssText = 'flex:1;overflow:hidden;display:flex;flex-direction:column;';
+            
+            const toolbar = document.createElement('div');
+            toolbar.style.cssText = 'padding:8px;background:#fafafa;border-bottom:1px solid #e0e0e0;display:flex;gap:8px;flex-shrink:0;';
+            
+            const copyBtn = document.createElement('button');
+            copyBtn.textContent = '复制内容';
+            copyBtn.style.cssText = 'padding:6px 12px;background:#667eea;color:white;border:none;border-radius:6px;cursor:pointer;font-size:12px;';
+            toolbar.appendChild(copyBtn);
+            
+            const refBtn = document.createElement('button');
+            refBtn.textContent = '引用';
+            refBtn.style.cssText = 'padding:6px 12px;background:#4caf50;color:white;border:none;border-radius:6px;cursor:pointer;font-size:12px;';
+            toolbar.appendChild(refBtn);
+            
+            contentWrapper.appendChild(toolbar);
+            
+            const content = document.createElement('textarea');
+            content.style.cssText = 'flex:1;width:100%;padding:12px;border:none;font-size:12px;font-family:Monaco,Menlo,Consolas,monospace;resize:none;box-sizing:border-box;line-height:1.5;';
+            content.readOnly = true;
+            contentWrapper.appendChild(content);
+            
+            const screenshotContainer = document.createElement('div');
+            screenshotContainer.style.cssText = 'flex:1;width:100%;padding:12px;overflow:auto;box-sizing:border-box;display:none;align-items:flex-start;justify-content:center;background:#f5f5f5;';
+            
+            const screenshotImg = document.createElement('img');
+            screenshotImg.style.cssText = 'max-width:100%;border:1px solid #ddd;box-shadow:0 2px 8px rgba(0,0,0,0.1);';
+            screenshotContainer.appendChild(screenshotImg);
+            contentWrapper.appendChild(screenshotContainer);
+            
+            let screenshotGenerated = false;
+            let currentTempId = null;
+            
+            async function generateScreenshot() {
+                if (screenshotGenerated && currentTempId) return;
+                screenshotContainer.innerHTML = '<div style="color:#666;font-size:13px;">正在生成截图...</div>';
+                
+                currentTempId = 'ai_screenshot_el_' + Date.now();
+                currentEl.setAttribute('data-ai-screenshot-id', currentTempId);
+                
+                try {
+                    const eventName = 'html2canvas_result_' + Date.now();
+                    
+                    const scriptCode = `
+                        (function() {
+                            var eventName = '${eventName}';
+                            var tempId = '${currentTempId}';
+                            var attempts = 0;
+                            var maxAttempts = 80;
+                            var scriptLoaded = false;
+                            
+                            function waitForHtml2canvas() {
+                                attempts++;
+                                if (window.html2canvas) {
+                                    doCapture();
+                                    return;
+                                }
+                                if (attempts > maxAttempts) {
+                                    var msg = scriptLoaded ? 'html2canvas初始化超时' : '脚本可能被CSP阻止加载';
+                                    document.dispatchEvent(new CustomEvent(eventName, { detail: { error: msg } }));
+                                    return;
+                                }
+                                setTimeout(waitForHtml2canvas, 100);
+                            }
+                            
+                            function loadScript() {
+                                if (window.html2canvas) {
+                                    waitForHtml2canvas();
+                                    return;
+                                }
+                                var script = document.createElement('script');
+                                script.src = 'https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';
+                                script.onload = function() {
+                                    scriptLoaded = true;
+                                    setTimeout(waitForHtml2canvas, 200);
+                                };
+                                script.onerror = function() {
+                                    document.dispatchEvent(new CustomEvent(eventName, { detail: { error: '被CSP阻止或网络错误，无法加载html2canvas' } }));
+                                };
+                                try {
+                                    (document.head || document.body).appendChild(script);
+                                } catch(e) {
+                                    document.dispatchEvent(new CustomEvent(eventName, { detail: { error: '无法插入脚本: ' + e.message } }));
+                                }
+                            }
+                            
+                            function doCapture() {
+                                var el = document.querySelector('[data-ai-screenshot-id="' + tempId + '"]');
+                                if (!el) {
+                                    document.dispatchEvent(new CustomEvent(eventName, { detail: { error: '元素未找到' } }));
+                                    return;
+                                }
+                                window.html2canvas(el, {
+                                    useCORS: true,
+                                    allowTaint: true,
+                                    backgroundColor: null,
+                                    scale: 1,
+                                    logging: false
+                                }).then(function(canvas) {
+                                    document.dispatchEvent(new CustomEvent(eventName, { detail: { data: canvas.toDataURL('image/png') } }));
+                                }).catch(function(err) {
+                                    var errMsg = err.message || String(err);
+                                    if (errMsg.indexOf('cross-origin') !== -1 || errMsg.indexOf('CORS') !== -1) {
+                                        errMsg = '跨域图片导致截图失败';
+                                    }
+                                    document.dispatchEvent(new CustomEvent(eventName, { detail: { error: errMsg } }));
+                                });
+                            }
+                            
+                            loadScript();
+                        })();
+                    `;
+                    
+                    try {
+                        await executeInMainWorld(scriptCode);
+                    } catch(e) {
+                        throw new Error('无法注入脚本: ' + e.message);
+                    }
+                    
+                    const result = await new Promise((resolve, reject) => {
+                        const handler = (e) => {
+                            document.removeEventListener(eventName, handler);
+                            clearTimeout(timeout);
+                            resolve(e.detail);
+                        };
+                        
+                        document.addEventListener(eventName, handler);
+                        
+                        const timeout = setTimeout(() => {
+                            document.removeEventListener(eventName, handler);
+                            reject(new Error('操作超时(20秒)'));
+                        }, 20000);
+                    });
+                    
+                    currentEl.removeAttribute('data-ai-screenshot-id');
+                    
+                    if (result.error) {
+                        throw new Error(result.error);
+                    }
+                    
+                    screenshotImg.src = result.data;
+                    screenshotContainer.innerHTML = '';
+                    screenshotContainer.appendChild(screenshotImg);
+                    screenshotGenerated = true;
+                } catch (err) {
+                    currentEl.removeAttribute('data-ai-screenshot-id');
+                    screenshotContainer.innerHTML = '<div style="color:#f44336;font-size:13px;">截图失败: ' + err.message + '</div>';
+                }
+            }
+            
+            function updateContent(tabName) {
+                content.style.display = tabName === 'screenshot' ? 'none' : 'block';
+                screenshotContainer.style.display = tabName === 'screenshot' ? 'flex' : 'none';
+                
+                if (tabName === 'screenshot') {
+                    screenshotGenerated = false;
+                    generateScreenshot();
+                    return;
+                }
+                
+                let text = '';
+                switch (tabName) {
+                    case 'outerHTML':
+                        text = currentEl.outerHTML;
+                        break;
+                    case 'innerHTML':
+                        text = currentEl.innerHTML;
+                        break;
+                    case 'text':
+                        text = currentEl.textContent || currentEl.innerText || '';
+                        break;
+                    case 'attrs':
+                        const attrs = [];
+                        if (currentEl.attributes) {
+                            for (let i = 0; i < currentEl.attributes.length; i++) {
+                                const attr = currentEl.attributes[i];
+                                attrs.push(attr.name + '="' + attr.value + '"');
+                            }
+                        }
+                        text = attrs.length > 0 ? attrs.join('\n') : '(无属性)';
+                        break;
+                    case 'locator':
+                        const meta = getElementMeta(currentEl);
+                        text = JSON.stringify(meta, null, 2);
+                        break;
+                }
+                content.value = text;
+            }
+            
+            parentBtn.onclick = () => {
+                if (!currentEl.parentElement || currentEl.parentElement.tagName === 'HTML') return;
+                if (!currentEl.hasAttribute('data-ai-ref-id')) {
+                    currentEl.style.outline = '';
+                }
+                currentEl = currentEl.parentElement;
+                if (!currentEl.hasAttribute('data-ai-ref-id')) {
+                    currentEl.style.outline = '2px solid #667eea';
+                    currentEl.style.outlineOffset = '-2px';
+                }
+                updateHeader();
+                updateContent(activeTab);
+            };
+            
+            copyBtn.onclick = () => {
+                navigator.clipboard.writeText(content.value).then(() => {
+                    const originalText = copyBtn.textContent;
+                    copyBtn.textContent = '已复制!';
+                    setTimeout(() => copyBtn.textContent = originalText, 1500);
+                }).catch(() => {
+                    content.select();
+                    document.execCommand('copy');
+                    const originalText = copyBtn.textContent;
+                    copyBtn.textContent = '已复制!';
+                    setTimeout(() => copyBtn.textContent = originalText, 1500);
+                });
+            };
+            
+            refBtn.onclick = () => {
+                const textContent = currentEl.textContent || currentEl.innerText || '';
+                const match = textContent.match(/\S+/);
+                const defaultDesc = match ? match[0] : '';
+                const desc = prompt('请输入引用描述：', defaultDesc);
+                if (!desc || !desc.trim()) return;
+                
+                let refContent = '';
+                let refType = activeTab;
+                const meta = getElementMeta(currentEl);
+                
+                if (activeTab === 'screenshot') {
+                    if (screenshotImg.src && screenshotImg.src.startsWith('data:')) {
+                        refContent = screenshotImg.src;
+                    } else {
+                        alert('请先等待截图生成完成');
+                        return;
+                    }
+                } else {
+                    refContent = content.value;
+                }
+                
+                if (refContent.length > 1000000) {
+                    alert(`内容太长（${refContent.length}字符），超过100万字符限制。请重新选择小块内容。`);
+                    return;
+                }
+                
+                const refId = 'ai_ref_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8);
+                currentEl.setAttribute('data-ai-ref-id', refId);
+                
+                createRefMarker(currentEl, desc.trim(), refId);
+                
+                const refsContainer = document.getElementById('ai-refs-container');
+                refsContainer.style.display = 'flex';
+                
+                const refTag = document.createElement('span');
+                refTag.style.cssText = 'display:inline-flex;align-items:center;gap:4px;padding:4px 8px;background:#e3f2fd;color:#1976d2;border-radius:4px;font-size:12px;cursor:default;';
+                refTag.textContent = desc.trim();
+                refTag.dataset.content = refContent;
+                refTag.dataset.selector = meta.uniqueSelector || meta.simpleSelector;
+                refTag.dataset.tab = refType;
+                refTag.dataset.meta = JSON.stringify(meta);
+                refTag.dataset.unique = meta.isUnique ? 'true' : 'false';
+                refTag.dataset.refId = refId;
+                refTag.title = meta.isUnique ? '唯一定位' : '非唯一定位，有' + meta.matchCount + '个匹配';
+                
+                const uniqueBadge = document.createElement('span');
+                uniqueBadge.style.cssText = 'font-size:10px;padding:1px 4px;border-radius:3px;' + 
+                    (meta.isUnique ? 'background:#4caf50;color:white;' : 'background:#ff9800;color:white;');
+                uniqueBadge.textContent = meta.isUnique ? '唯一' : meta.matchCount + '个';
+                refTag.insertBefore(uniqueBadge, refTag.firstChild.nextSibling);
+                
+                const delBtn = document.createElement('span');
+                delBtn.style.cssText = 'cursor:pointer;margin-left:4px;font-size:14px;line-height:1;';
+                delBtn.textContent = '×';
+                delBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    removeRefMarker(refTag.dataset.refId);
+                    refTag.remove();
+                    if (refsContainer.children.length === 0) {
+                        refsContainer.style.display = 'none';
+                    }
+                };
+                refTag.appendChild(delBtn);
+                
+                refTag.onclick = () => {
+                    const contentPanel = document.createElement('div');
+                    contentPanel.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:70%;max-width:700px;height:60%;background:white;border-radius:12px;box-shadow:0 4px 30px rgba(0,0,0,0.3);z-index:999998;display:flex;flex-direction:column;overflow:hidden;';
+                    
+                    const header = document.createElement('div');
+                    header.style.cssText = 'background:linear-gradient(135deg,#667eea,#764ba2);color:white;padding:12px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;';
+                    header.innerHTML = '<span>' + (refTag.dataset.selector || '引用内容') + ' (' + refTag.dataset.tab + ') </span>';
+                    
+                    const closeBtn = document.createElement('span');
+                    closeBtn.style.cssText = 'cursor:pointer;font-size:20px;line-height:1;';
+                    closeBtn.textContent = '✕';
+                    closeBtn.onclick = () => contentPanel.remove();
+                    header.appendChild(closeBtn);
+                    
+                    contentPanel.appendChild(header);
+                    
+                    if (refTag.dataset.tab === 'screenshot') {
+                        const imgContainer = document.createElement('div');
+                        imgContainer.style.cssText = 'flex:1;overflow:auto;padding:12px;display:flex;align-items:flex-start;justify-content:center;background:#f5f5f5;';
+                        
+                        const img = document.createElement('img');
+                        img.style.cssText = 'max-width:100%;border:1px solid #ddd;box-shadow:0 2px 8px rgba(0,0,0,0.1);';
+                        img.src = refTag.dataset.content;
+                        imgContainer.appendChild(img);
+                        contentPanel.appendChild(imgContainer);
+                    } else {
+                        const textarea = document.createElement('textarea');
+                        textarea.style.cssText = 'flex:1;width:100%;padding:12px;border:none;font-size:12px;font-family:Monaco,Menlo,Consolas,monospace;resize:none;box-sizing:border-box;line-height:1.5;';
+                        textarea.value = refTag.dataset.content;
+                        textarea.readOnly = true;
+                        contentPanel.appendChild(textarea);
+                    }
+                    
+                    document.body.appendChild(contentPanel);
+                    
+                    const escHandler = (e) => {
+                        if (e.key === 'Escape') {
+                            contentPanel.remove();
+                            document.removeEventListener('keydown', escHandler);
+                        }
+                    };
+                    document.addEventListener('keydown', escHandler);
+                };
+                
+                refsContainer.appendChild(refTag);
+                
+                panel.remove();
+            };
+            
+            panel.appendChild(header);
+            panel.appendChild(tabsContainer);
+            panel.appendChild(contentWrapper);
+            
+            updateContent(activeTab);
+            
+            document.body.appendChild(panel);
+            
+            const escHandler = (e) => {
+                if (e.key === 'Escape') {
+                    panel.remove();
+                    if (!currentEl.hasAttribute('data-ai-ref-id')) {
+                        currentEl.style.outline = '';
+                    }
+                    document.removeEventListener('keydown', escHandler);
+                }
+            };
+            document.addEventListener('keydown', escHandler);
+        }
+    };
+
+    window.aiAssistant = {
+        showDomPanel: () => {
+            elementPicker.start();
+        },
+        copyScript: async (id) => {
+            const scripts = await getScriptLibrary();
+            const script = scripts.find(s => s.id === id);
+            if (script) {
+                navigator.clipboard.writeText(script.code).then(() => {
+                    alert('脚本已复制！');
+                });
+            }
+        },
+        runScript: async (id) => {
+            const scripts = await getScriptLibrary();
+            const script = scripts.find(s => s.id === id);
+            if (!script) return;
+
+            let codeToRun = script.code;
+            if (script.code.includes('// ==UserScript==')) {
+                const match = script.code.match(/\/\/\s*==\/UserScript==\s*\n([\s\S]*)/);
+                if (match) {
+                    codeToRun = match[1];
+                }
+            }
+
+            try {
+                await executeInMainWorld(codeToRun);
+                showNotification('脚本已在当前页面运行');
+            } catch (e) {
+                alert('脚本运行出错: ' + e.message);
+                console.error(e);
+            }
+        },
+        deleteScript: async (id) => {
+            if (confirm('确定要删除这个脚本吗？')) {
+                const scripts = await getScriptLibrary();
+                const index = scripts.findIndex(s => s.id === id);
+                if (index > -1) {
+                    scripts.splice(index, 1);
+                    await saveScriptLibrary(scripts);
+                    scriptLibrary.length = 0;
+                    scriptLibrary.push(...scripts);
+                    renderScriptLibrary();
+                }
+            }
+        }
+    };
+
+    async function callOpenCodeAPI(systemPrompt, userMessage, outputElement, existingSessionId) {
+        const serverUrl = 'https://improve-bath-unmanned.ngrok-free.dev';
+        const authUser = 'oword';
+        const authPass = '1qaz2wsx@E';
+
+        const pre = document.createElement('textarea');
+        pre.style.cssText = 'width:100%;min-height:150px;max-height:400px;border:none;background:#f5f5f5;font-family:Monaco,Menlo,Consolas,monospace;font-size:12px;line-height:1.5;resize:vertical;box-sizing:border-box;overflow:auto;white-space:pre;word-wrap:normal;margin:0;padding:12px;border-radius:8px;';
+        pre.readOnly = true;
+        outputElement.innerHTML = '';
+        outputElement.appendChild(pre);
+
+        let isFullscreen = false;
+        let originalStyle = pre.style.cssText;
+
+        pre.addEventListener('dblclick', (e) => {
+            e.stopPropagation();
+            if (isFullscreen) {
+                pre.style.cssText = originalStyle;
+                pre.dataset.fullscreen = 'false';
+                isFullscreen = false;
+            } else {
+                pre.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;z-index:999999;background:#fff;font-family:Monaco,Menlo,Consolas,monospace;font-size:14px;line-height:1.6;resize:none;box-sizing:border-box;overflow:auto;white-space:pre;word-wrap:normal;padding:20px;border:none;';
+                pre.dataset.fullscreen = 'true';
+                isFullscreen = true;
+            }
+        });
+
+        const combinedMessage = systemPrompt + '\n\n' + userMessage;
+        
+        const authHeader = 'Basic ' + btoa(authUser + ':' + authPass);
+        
+        try {
+            let sessionId = existingSessionId || null;
+            
+            if (!sessionId) {
+                pre.value = '正在创建会话...';
+                const sessionResp = await fetch(serverUrl + '/session', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json', 
+                        'Authorization': authHeader, 
+                        'ngrok-skip-browser-warning': 'true' 
+                    },
+                    body: JSON.stringify({ title: 'AI Assistant Session' })
+                });
+                const sessionData = await sessionResp.json();
+                if (!sessionData || !sessionData.id) {
+                    throw new Error('创建会话失败: 未返回会话ID');
+                }
+                sessionId = sessionData.id;
+                pre.value = '会话已创建，正在发送消息...';
+            } else {
+                pre.value = '使用现有会话...';
+            }
+
+            const msgResp = await fetch(serverUrl + '/session/' + encodeURIComponent(sessionId) + '/prompt_async', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json', 
+                    'Authorization': authHeader, 
+                    'ngrok-skip-browser-warning': 'true' 
+                },
+                body: JSON.stringify({ parts: [{ type: 'text', text: combinedMessage }] })
+            });
+            
+            if (!msgResp.ok) {
+                const errText = await msgResp.text();
+                throw new Error('发送消息失败: ' + msgResp.status + ' - ' + errText);
+            }
+
+            let fullContent = '';
+            const sseResp = await fetch(serverUrl + '/event', { 
+                method: 'GET', 
+                headers: { 'Authorization': authHeader, 'ngrok-skip-browser-warning': 'true' }
+            });
+            
+            if (!sseResp.ok) {
+                throw new Error('SSE连接失败: ' + sseResp.status);
+            }
+
+            const reader = sseResp.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = '';
+            let sseClosed = false;
+
+            while (true) {
+                if (sseClosed) break;
+                const result = await reader.read();
+                if (result.done) break;
+                
+                buffer += decoder.decode(result.value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop();
+                
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim();
+                    if (!line || !line.startsWith('data: ')) continue;
+                    try {
+                        const ev = JSON.parse(line.substring(6));
+                        const evSessionId = ev.properties && ev.properties.sessionID;
+                        if (ev.type === 'message.part.delta' && ev.properties && ev.properties.delta && evSessionId === sessionId) {
+                            fullContent += ev.properties.delta;
+                            if (isGenerating) {
+                                pre.value = fullContent;
+                                pre.scrollTop = pre.scrollHeight;
+                            }
+                        }
+                        if (ev.type === 'session.idle' && evSessionId === sessionId) {
+                            sseClosed = true;
+                            break;
+                        }
+                    } catch(e) {}
+                }
+            }
+
+            try { reader.cancel(); } catch(e) {}
+            pre.value = fullContent;
+            pre.scrollTop = pre.scrollHeight;
+            pre.readOnly = false;
+            pre.style.background = '#fff';
+            return { content: fullContent, sessionId: sessionId };
+        } catch (error) {
+            pre.value = '错误: ' + error.message;
+            throw error;
+        }
+    }
+
+
+    function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
+    function showNotification(message) {
+        const notification = document.createElement('div');
+        notification.style.cssText = 'position:fixed;top:80px;right:20px;background:#4CAF50;color:white;padding:12px 20px;border-radius:8px;z-index:999999;box-shadow:0 2px 10px rgba(0,0,0,0.2);font-size:13px;';
+        notification.textContent = message;
+        document.body.appendChild(notification);
+        setTimeout(() => notification.remove(), 3000);
+    }
+
+    })();

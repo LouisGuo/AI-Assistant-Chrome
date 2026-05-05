@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Assistant Chrome - 用自然语言生成网站增强脚本</title>
+    <meta name="description" content="革命性的Chrome扩展，通过自然语言描述需求，AI自动生成可重复使用的网站增强脚本，让网页定制化变得人人可用">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <header class="header">
+        <div class="container">
+            <div class="logo">
+                <img src="../extension/icon48.png" alt="AI Assistant Logo">
+                <h1>AI Assistant Chrome</h1>
+            </div>
+            <nav class="nav">
+                <a href="#core-feature">核心能力</a>
+                <a href="#how-it-works">工作原理</a>
+                <a href="#examples">应用案例</a>
+                <a href="#install">安装使用</a>
+                <a href="#download" class="btn-primary">立即下载</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero">
+        <div class="container">
+            <div class="hero-content">
+                <div class="hero-badge">
+                    <span class="badge-icon">⚡</span>
+                    <span>自然语言 → 可执行脚本</span>
+                </div>
+                <h2>说出你的需求<br>AI为你写代码</h2>
+                <p class="hero-desc">
+                    告别编程门槛 — 只需用自然语言描述你想要的功能，AI 自动生成完整的用户脚本。
+                    想在链家网显示得房率？想让任意网站自动增强功能？
+                    <span class="highlight">只需描述你的想法，AI 帮你实现。</span>
+                </p>
+            </div>
+            <div class="hero-visual">
+                <div class="visual-demo">
+                    <div class="demo-step">
+                        <div class="demo-label">输入需求</div>
+                        <div class="demo-input">
+                            <div class="input-icon">💬</div>
+                            <div class="input-text">"帮我自动提取房源的上次交易时间，计算房屋已持有多久"</div>
+                        </div>
+                    </div>
+                    <div class="demo-arrow">↓</div>
+                    <div class="demo-step">
+                        <div class="demo-label">AI 生成脚本</div>
+                        <div class="demo-output">
+                            <div class="code-preview">
+                                <div class="code-header">// ==UserScript==</div>
+                                <div class="code-line">// @name 链家房屋年限</div>
+                                <div class="code-line">// @match *://*.lianjia.com/*</div>
+                                <div class="code-line">// @description 自动计算房屋持有年限</div>
+                                <div class="code-line">// ==/UserScript==</div>
+                                <div class="code-body">
+                                    <div class="code-comment">// 提取交易时间</div>
+                                    <div class="code-code">const date = extractDate();</div>
+                                    <div class="code-code">const years = calculateYears(date);</div>
+                                    <div class="code-code">showBadge(years);</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="hero-actions">
+                <a href="#core-feature" class="btn-large">了解核心能力</a>
+                <a href="#install" class="btn-outline">开始使用</a>
+            </div>
+        </div>
+    </section>
+
+    <section id="core-feature" class="core-feature">
+        <div class="container">
+            <div class="section-header">
+                <h2 class="section-title">🎯 核心能力：自然语言生成用户脚本</h2>
+                <p class="section-desc">这是我们最核心的创新 — 让每个人都能创建网站增强功能</p>
+            </div>
+            
+            <div class="feature-showcase">
+                <div class="showcase-screenshot">
+                    <img src="example/插件主界面.png" alt="AI Assistant 插件主界面">
+                </div>
+                
+                <div class="showcase-features">
+                    <div class="sf-item">
+                        <div class="sf-icon">🎯</div>
+                        <div class="sf-content">
+                            <h3>精准DOM感知</h3>
+                            <p>选择页面元素作为参考，AI自动理解页面结构，生成精准的选择器代码</p>
+                        </div>
+                    </div>
+                    <div class="sf-item">
+                        <div class="sf-icon">⚡</div>
+                        <div class="sf-content">
+                            <h3>即时执行</h3>
+                            <p>生成后立即在当前页面执行，看到效果再决定是否保存到云端</p>
+                        </div>
+                    </div>
+                    <div class="sf-item">
+                        <div class="sf-icon">🔄</div>
+                        <div class="sf-content">
+                            <h3>持续对话优化</h3>
+                            <p>不满意？继续描述修改意见，AI在原有基础上优化调整</p>
+                        </div>
+                    </div>
+                    <div class="sf-item">
+                        <div class="sf-icon">☁️</div>
+                        <div class="sf-content">
+                            <h3>云端永久保存</h3>
+                            <p>保存到云端后，每次访问该网站自动执行，跨设备同步</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="element-picker-section">
+                <h3 class="subsection-title">智能元素选择器</h3>
+                <div class="picker-features">
+                    <div class="picker-feature">
+                        <div class="pf-icon">👆</div>
+                        <div class="pf-text">
+                            <h4>可视化选择</h4>
+                            <p>鼠标悬停高亮元素，点击选择，实时查看选择器效果</p>
+                        </div>
+                    </div>
+                    <div class="picker-feature">
+                        <div class="pf-icon">📍</div>
+                        <div class="pf-text">
+                            <h4>智能定位</h4>
+                            <p>自动生成CSS选择器、XPath、唯一性分析，多种定位策略</p>
+                        </div>
+                    </div>
+                    <div class="picker-feature">
+                        <div class="pf-icon">📸</div>
+                        <div class="pf-text">
+                            <h4>截图引用</h4>
+                            <p>支持将选中元素截图作为上下文，AI更准确理解需求</p>
+                        </div>
+                    </div>
+                    <div class="picker-feature">
+                        <div class="pf-icon">🏷️</div>
+                        <div class="pf-text">
+                            <h4>元素标注</h4>
+                            <p>引用标记系统，保留选择上下文，支持快速恢复</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="how-it-works" class="how-it-works">
+        <div class="container">
+            <h2 class="section-title">工作原理</h2>
+            <div class="workflow">
+                <div class="workflow-step">
+                    <div class="ws-number">1</div>
+                    <div class="ws-connector"></div>
+                    <div class="ws-content">
+                        <h3>描述需求</h3>
+                        <p>用自然语言描述你想要的功能，或选择页面元素作为参考</p>
+                    </div>
+                </div>
+                <div class="workflow-step">
+                    <div class="ws-number">2</div>
+                    <div class="ws-connector"></div>
+                    <div class="ws-content">
+                        <h3>AI 生成</h3>
+                        <p>AI 理解需求，分析页面结构，生成完整的 UserScript 代码</p>
+                    </div>
+                </div>
+                <div class="workflow-step">
+                    <div class="ws-number">3</div>
+                    <div class="ws-connector"></div>
+                    <div class="ws-content">
+                        <h3>即时执行</h3>
+                        <p>在当前页面立即执行，看到效果后再决定是否保存</p>
+                    </div>
+                </div>
+                <div class="workflow-step">
+                    <div class="ws-number">4</div>
+                    <div class="ws-content">
+                        <h3>自动运行</h3>
+                        <p>保存后每次访问目标网站，脚本自动加载执行</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="examples" class="examples">
+        <div class="container">
+            <h2 class="section-title">应用案例</h2>
+            <p class="section-desc">查看 AI Assistant Chrome 在实际场景中的强大应用</p>
+            <div class="examples-grid">
+                <div class="example-card">
+                    <div class="example-image">
+                        <img src="example/链家网展示得房率.png" alt="链家网展示得房率" onclick="openLightbox(this)">
+                    </div>
+                    <div class="example-content">
+                        <h3>🏠 链家网 - 展示得房率</h3>
+                        <p>自动在链家网房源页面展示详细的得房率信息，帮助用户更直观地了解房源实际使用面积</p>
+                        <div class="example-prompt">
+                            <span class="prompt-label">用户输入：</span>
+                            <span class="prompt-text">"帮我自动计算并显示得房率"</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="example-card">
+                    <div class="example-image">
+                        <img src="example/opencode批量操作限额.png" alt="OpenCode批量操作限额" onclick="openLightbox(this)">
+                    </div>
+                    <div class="example-content">
+                        <h3>⚡ OpenCode - 批量操作限额</h3>
+                        <p>在批量操作时智能提示限额信息，避免超出配额限制</p>
+                        <div class="example-prompt">
+                            <span class="prompt-label">用户输入：</span>
+                            <span class="prompt-text">"批量操作前提示剩余配额"</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="comparison">
+        <div class="container">
+            <h2 class="section-title">与传统方式的对比</h2>
+            <div class="compare-table">
+                <div class="compare-header">
+                    <div class="ch-item">对比项</div>
+                    <div class="ch-item">传统方式</div>
+                    <div class="ch-item highlight-col">AI Assistant Chrome</div>
+                </div>
+                <div class="compare-row">
+                    <div class="cr-item">编程要求</div>
+                    <div class="cr-item">需要 JavaScript 知识</div>
+                    <div class="cr-item highlight-col">会说话就会写脚本</div>
+                </div>
+                <div class="compare-row">
+                    <div class="cr-item">开发时间</div>
+                    <div class="cr-item">数小时到数天</div>
+                    <div class="cr-item highlight-col">几秒钟到几分钟</div>
+                </div>
+                <div class="compare-row">
+                    <div class="cr-item">页面适配</div>
+                    <div class="cr-item">需要手动分析DOM结构</div>
+                    <div class="cr-item highlight-col">AI自动分析，选择元素即可</div>
+                </div>
+                <div class="compare-row">
+                    <div class="cr-item">迭代优化</div>
+                    <div class="cr-item">修改代码需要重新发布</div>
+                    <div class="cr-item highlight-col">对话式优化，即时生效</div>
+                </div>
+                <div class="compare-row">
+                    <div class="cr-item">使用门槛</div>
+                    <div class="cr-item">需要学习脚本语法</div>
+                    <div class="cr-item highlight-col">零门槛，直观易用</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="install" class="install">
+        <div class="container">
+            <h2 class="section-title">安装使用</h2>
+            <div class="install-steps">
+                <div class="install-step">
+                    <div class="install-step-number">步骤 1</div>
+                    <h3>下载扩展</h3>
+                    <p>从本项目下载extension文件夹，或直接下载最新的发布版本</p>
+                </div>
+                <div class="install-step">
+                    <div class="install-step-number">步骤 2</div>
+                    <h3>打开扩展管理</h3>
+                    <p>在Chrome浏览器中访问 <code>chrome://extensions/</code></p>
+                </div>
+                <div class="install-step">
+                    <div class="install-step-number">步骤 3</div>
+                    <h3>启用开发者模式</h3>
+                    <p>在页面右上角开启"开发者模式"开关</p>
+                </div>
+                <div class="install-step">
+                    <div class="install-step-number">步骤 4</div>
+                    <h3>加载扩展</h3>
+                    <p>点击"加载已解压的扩展程序"，选择extension文件夹</p>
+                </div>
+                <div class="install-step">
+                    <div class="install-step-number">步骤 5</div>
+                    <h3>开始使用</h3>
+                    <p>访问任意网页，点击扩展图标，开始用自然语言生成脚本</p>
+                </div>
+            </div>
+            <div class="install-note">
+                <h4>💡 使用提示</h4>
+                <ul>
+                    <li>点击扩展图标打开 AI 对话面板</li>
+                    <li>可以先选择页面元素作为参考，AI会更好地理解你的需求</li>
+                    <li>生成的脚本可以直接运行，也可以保存到云端永久使用</li>
+                    <li>脚本更新后会自动生效，无需重新安装扩展</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+
+    <section id="download" class="download">
+        <div class="container">
+            <h2 class="section-title">立即获取</h2>
+            <p class="download-desc">开始使用 AI Assistant Chrome，让浏览器自动化变得简单</p>
+            <div class="download-actions">
+                <a href="AI-Assistant-Chrome.zip" class="btn-download" download>
+                    <span class="btn-icon">📦</span>
+                    <span class="btn-text">
+                        <span class="btn-title">下载插件</span>
+                        <span class="btn-subtitle">AI-Assistant-Chrome.zip</span>
+                    </span>
+                </a>
+            </div>
+            <div class="download-info">
+                <p>版本：1.0 | 支持：Chrome 88+ | 核心功能：自然语言生成用户脚本</p>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-brand">
+                    <img src="../extension/icon48.png" alt="AI Assistant Logo">
+                    <span>AI Assistant Chrome</span>
+                </div>
+                <p class="footer-desc">智能脚本管理助手，让浏览器自动化变得简单</p>
+            </div>
+            <div class="footer-bottom">
+                <p>© 2026 AI Assistant Chrome. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <div id="lightbox" class="lightbox" onclick="closeLightbox()">
+        <img id="lightbox-img" src="" alt="">
+    </div>
+
+    <script>
+        function openLightbox(img) {
+            document.getElementById('lightbox-img').src = img.src;
+            document.getElementById('lightbox').style.display = 'flex';
+        }
+        function closeLightbox() {
+            document.getElementById('lightbox').style.display = 'none';
+        }
+    </script>
+</body>
+</html>

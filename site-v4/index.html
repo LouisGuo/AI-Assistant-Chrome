@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Assistant Chrome - 用自然语言生成用户脚本</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--primary:#667eea;--primary-dark:#764ba2;--accent:#4caf50;--bg:#0f0f1a;--surface:#1a1a2e;--surface-light:#252540;--text:#e8e8f0;--text-muted:#a0a0b8;--border:rgba(255,255,255,0.08)}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;overflow-x:hidden}
+.hero{min-height:100vh;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:60px 20px;position:relative;background:radial-gradient(ellipse at 20% 50%,rgba(102,126,234,0.15) 0%,transparent 50%),radial-gradient(ellipse at 80% 20%,rgba(118,75,162,0.12) 0%,transparent 50%),var(--bg)}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;padding:8px 18px;background:rgba(102,126,234,0.12);border:1px solid rgba(102,126,234,0.25);border-radius:100px;font-size:13px;color:var(--primary);margin-bottom:32px;letter-spacing:0.5px}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.8)}}
+.hero h1{font-size:clamp(2rem,5vw,3.5rem);font-weight:800;line-height:1.15;margin-bottom:24px;background:linear-gradient(135deg,#fff 0%,#a5b4fc 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero h1 span{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-dark) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hero-subtitle{font-size:clamp(1rem,2vw,1.25rem);color:var(--text-muted);max-width:640px;margin-bottom:48px}
+.hero-cta{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.btn{padding:14px 32px;border-radius:10px;font-size:15px;font-weight:600;text-decoration:none;transition:all 0.3s ease;cursor:pointer;border:none;display:inline-flex;align-items:center;gap:8px}
+.btn-primary{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-dark) 100%);color:white;box-shadow:0 4px 20px rgba(102,126,234,0.3)}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(102,126,234,0.45)}
+.btn-secondary{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.btn-secondary:hover{background:var(--surface-light);border-color:rgba(102,126,234,0.3)}
+.scroll-hint{position:absolute;bottom:32px;left:50%;transform:translateX(-50%);color:var(--text-muted);font-size:12px;display:flex;flex-direction:column;align-items:center;gap:8px;animation:float 2s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(6px)}}
+section{padding:100px 20px;max-width:1200px;margin:0 auto}
+.section-header{text-align:center;margin-bottom:64px}
+.section-tag{display:inline-block;padding:4px 12px;background:rgba(102,126,234,0.1);border:1px solid rgba(102,126,234,0.2);border-radius:6px;font-size:12px;color:var(--primary);text-transform:uppercase;letter-spacing:1px;margin-bottom:16px}
+.section-header h2{font-size:clamp(1.5rem,3vw,2.25rem);font-weight:700;margin-bottom:16px}
+.section-header p{color:var(--text-muted);font-size:1.1rem;max-width:560px;margin:0 auto}
+.nl-feature{background:linear-gradient(180deg,var(--bg) 0%,rgba(102,126,234,0.03) 50%,var(--bg) 100%)}
+.demo-card{background:var(--surface);border:1px solid var(--border);border-radius:16px;overflow:hidden;max-width:900px;margin:0 auto;box-shadow:0 20px 60px rgba(0,0,0,0.3)}
+.demo-header{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-dark) 100%);padding:12px 20px;display:flex;align-items:center;gap:12px;font-weight:600;font-size:14px}
+.demo-header-dots{display:flex;gap:6px}
+.demo-header-dots span{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,0.3)}
+.demo-body{padding:24px}
+.chat-row{display:flex;align-items:flex-start;gap:12px;margin-bottom:20px;animation:fadeInUp 0.5s ease forwards;opacity:0}
+.chat-row:nth-child(1){animation-delay:0.1s}
+.chat-row:nth-child(2){animation-delay:0.3s}
+.chat-row:nth-child(3){animation-delay:0.5s}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.chat-avatar{width:32px;height:32px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700}
+.chat-avatar.user{background:var(--surface-light);border:1px solid var(--border)}
+.chat-avatar.ai{background:linear-gradient(135deg,var(--primary),var(--primary-dark))}
+.chat-bubble{padding:14px 18px;border-radius:14px;font-size:14px;line-height:1.6;max-width:80%}
+.chat-bubble.user{background:var(--surface-light);border:1px solid var(--border);border-bottom-left-radius:4px}
+.chat-bubble.ai{background:rgba(102,126,234,0.08);border:1px solid rgba(102,126,234,0.15);border-bottom-right-radius:4px}
+.chat-bubble.ai pre{background:rgba(0,0,0,0.3);padding:12px;border-radius:8px;overflow-x:auto;font-size:12px;margin-top:10px;border:1px solid var(--border)}
+.chat-bubble.ai code{font-family:"SF Mono",Monaco,"Cascadia Code",monospace;color:#a5b4fc}
+.features-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+.feature-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:32px;transition:all 0.3s ease;position:relative;overflow:hidden}
+.feature-card:hover{transform:translateY(-4px);border-color:rgba(102,126,234,0.2);box-shadow:0 12px 40px rgba(0,0,0,0.2)}
+.feature-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;margin-bottom:20px;background:rgba(102,126,234,0.1);border:1px solid rgba(102,126,234,0.15)}
+.feature-card h3{font-size:1.1rem;font-weight:600;margin-bottom:10px}
+.feature-card p{color:var(--text-muted);font-size:0.95rem;line-height:1.6}
+.screenshots{background:linear-gradient(180deg,var(--bg) 0%,rgba(76,175,80,0.03) 50%,var(--bg) 100%)}
+.screenshot-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+.screenshot-item{background:var(--surface);border:1px solid var(--border);border-radius:14px;overflow:hidden;transition:all 0.3s ease}
+.screenshot-item:hover{transform:scale(1.02);box-shadow:0 16px 48px rgba(0,0,0,0.25)}
+.screenshot-item img{width:100%;height:auto;display:block;border-bottom:1px solid var(--border)}
+.screenshot-caption{padding:16px 20px;font-size:14px;color:var(--text-muted)}
+.screenshot-caption strong{color:var(--text);display:block;margin-bottom:4px;font-size:15px}
+.workflow-steps{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.step{flex:1;min-width:200px;text-align:center;position:relative}
+@media(max-width:768px){.step{min-width:100%}}
+.step-number{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,var(--primary),var(--primary-dark));display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;margin:0 auto 16px;box-shadow:0 4px 16px rgba(102,126,234,0.3)}
+.step h4{font-size:1rem;font-weight:600;margin-bottom:8px}
+.step p{color:var(--text-muted);font-size:0.9rem}
+footer{text-align:center;padding:60px 20px;border-top:1px solid var(--border);color:var(--text-muted);font-size:14px}
+</style>
+</head>
+<body>
+
+<div class="hero">
+  <div class="hero-badge">Chrome Extension</div>
+  <h1>说话就能写脚本<br><span>自然语言生成用户脚本</span></h1>
+  <p class="hero-subtitle">AI Assistant Chrome 让你用中文描述需求，AI 自动生成可在浏览器直接运行的 UserScript 代码。无需编程基础，轻松定制任何网页。</p>
+  <div class="hero-cta">
+    <a href="#demo" class="btn btn-primary">立即体验</a>
+    <a href="#features" class="btn btn-secondary">了解更多</a>
+  </div>
+  <div class="scroll-hint">
+    <span>向下滚动</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="width:20px;height:20px;opacity:0.5"><path d="M7 13l5 5 5-5M7 6l5 5 5-5"/></svg>
+  </div>
+</div>
+
+<section id="demo" class="nl-feature">
+  <div class="section-header">
+    <span class="section-tag">核心能力</span>
+    <h2>说一句话，生成一个脚本</h2>
+    <p>告别繁琐的代码编写。只需描述你想要的功能，AI 会在数秒内生成完整的、可直接运行的用户脚本。</p>
+  </div>
+  <div class="demo-card">
+    <div class="demo-header">
+      <div class="demo-header-dots"><span></span><span></span><span></span></div>
+      <span>AI Assistant</span>
+    </div>
+    <div class="demo-body">
+      <div class="chat-row">
+        <div class="chat-avatar user">U</div>
+        <div class="chat-bubble user">
+          帮我自动计算链家网上每个房源的得房率，把结果显示在价格旁边
+        </div>
+      </div>
+      <div class="chat-row">
+        <div class="chat-avatar ai">AI</div>
+        <div class="chat-bubble ai">
+          正在生成脚本... 已根据页面结构分析出面积和价格元素的位置。<br><br>
+          生成的脚本将自动：<br>
+          - 抓取建筑面积和套内面积<br>
+          - 计算得房率 = 套内面积 / 建筑面积<br>
+          - 在价格标签旁插入显示结果<br><br>
+          <pre><code>// ==UserScript==
+// @name         链家得房率计算器
+// @match        *://*.lianjia.com/*
+// ==/UserScript==
+(function() {
+  // 自动计算并显示得房率
+  ...
+})();</code></pre>
+        </div>
+      </div>
+      <div class="chat-row">
+        <div class="chat-avatar user">U</div>
+        <div class="chat-bubble user">
+          把显示格式改成百分比，保留一位小数
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section id="features">
+  <div class="section-header">
+    <span class="section-tag">功能特性</span>
+    <h2>不止于代码生成</h2>
+    <p>从需求描述到脚本运行，全流程覆盖，让网页定制变得前所未有的简单。</p>
+  </div>
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-icon">&#128172;</div>
+      <h3>自然语言生成</h3>
+      <p>用中文描述你想要的功能，AI 自动生成完整的 UserScript 代码，包含元数据块和实现逻辑。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">&#127919;</div>
+      <h3>DOM 元素选取</h3>
+      <p>点击即可进入元素选择模式，查看 outerHTML、innerHTML、文本、属性、定位信息和截图，一键引用为 AI 上下文。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">&#128260;</div>
+      <h3>会话式迭代调整</h3>
+      <p>首次生成后，可继续输入调整需求。AI 基于已有脚本进行改进，保持会话连续性。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">&#9889;</div>
+      <h3>即时运行</h3>
+      <p>生成的脚本可立即在当前页面执行，无需手动复制到脚本管理器，即写即测。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">&#128218;</div>
+      <h3>脚本库管理</h3>
+      <p>保存脚本到服务器，建立个人脚本库。支持查看、运行、修改和自动按域名匹配执行。</p>
+    </div>
+    <div class="feature-card">
+      <div class="feature-icon">&#129302;</div>
+      <h3>自动脚本加载</h3>
+      <p>页面加载时，自动检测并执行匹配当前域名的用户脚本，像原生功能一样无缝。</p>
+    </div>
+  </div>
+</section>
+
+
+<section>
+  <div class="section-header">
+    <span class="section-tag">使用流程</span>
+    <h2>四步搞定网页定制</h2>
+    <p>简洁直观的工作流，从想法到实现只需几分钟。</p>
+  </div>
+  <div class="workflow-steps">
+    <div class="step">
+      <div class="step-number">1</div>
+      <h4>描述需求</h4>
+      <p>用自然语言描述你想要的功能，可搭配选取页面元素作为上下文。</p>
+    </div>
+    <div class="step">
+      <div class="step-number">2</div>
+      <h4>一键生成</h4>
+      <p>AI 分析需求并生成完整的 UserScript 代码，支持流式实时预览。</p>
+    </div>
+    <div class="step">
+      <div class="step-number">3</div>
+      <h4>即时运行</h4>
+      <p>点击运行按钮，脚本立即在当前页面生效，验证效果。</p>
+    </div>
+    <div class="step">
+      <div class="step-number">4</div>
+      <h4>持续迭代</h4>
+      <p>不满意？直接输入调整指令，AI 会基于当前脚本优化改进。</p>
+    </div>
+  </div>
+</section>
+
+
+<section class="screenshots">
+  <div class="section-header">
+    <span class="section-tag">实际案例</span>
+    <h2>真实场景，即刻生效</h2>
+    <p>看看用户如何用一句话，让网页变得更智能。</p>
+  </div>
+  <div class="screenshot-grid">
+    <div class="screenshot-item">
+      <img src="example/链家网展示得房率.png" alt="链家网展示得房率">
+      <div class="screenshot-caption">
+        <strong>链家网 - 自动计算得房率</strong>
+        输入需求后，AI 自动抓取建筑面积与套内面积，在价格旁显示得房率。
+      </div>
+    </div>
+    <div class="screenshot-item">
+      <img src="example/链家网上任房主房屋年限.png" alt="链家网上任房主房屋年限">
+      <div class="screenshot-caption">
+        <strong>链家网 - 上任房主房屋年限</strong>
+        自动分析上次交易时间，计算并展示房屋已使用年限信息。
+      </div>
+    </div>
+    <div class="screenshot-item">
+      <img src="example/opencode统计月度账单.png" alt="统计月度账单">
+      <div class="screenshot-caption">
+        <strong>后台系统 - 统计月度账单</strong>
+        为管理后台自动生成数据汇总脚本，快速统计月度消费账单。
+      </div>
+    </div>
+    <div class="screenshot-item">
+      <img src="example/opencode批量操作限额.png" alt="批量操作限额">
+      <div class="screenshot-caption">
+        <strong>后台系统 - 批量操作限额</strong>
+        一键生成批量处理脚本，自动设置操作限额，提升工作效率。
+      </div>
+    </div>
+  </div>
+</section>
+
+
+<section>
+  <div class="section-header">
+    <span class="section-tag">插件界面</span>
+    <h2>简洁优雅的交互体验</h2>
+    <p>悬浮面板设计，支持拖拽定位，不打断你的浏览流程。</p>
+  </div>
+  <div class="screenshot-grid">
+    <div class="screenshot-item">
+      <img src="example/插件主界面.png" alt="插件主界面">
+      <div class="screenshot-caption">
+        <strong>AI Assistant 主界面</strong>
+        输入框、DOM 选取、一键生成、脚本运行，所有功能一手掌控。
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>AI Assistant Chrome - 让每个人都能定制自己的网页体验</p>
+  <p style="margin-top:8px;opacity:0.6;">自然语言驱动 · 即时生成 · 一键运行</p>
+</footer>
+
+</body>
+</html>
