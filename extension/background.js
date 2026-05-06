@@ -1,3 +1,5 @@
+const badgeCounts = {};
+
 chrome.action.onClicked.addListener((tab) => {
   if (tab.id) {
     chrome.scripting.executeScript({
@@ -8,14 +10,21 @@ chrome.action.onClicked.addListener((tab) => {
 });
 
 chrome.tabs.onActivated.addListener((activeInfo) => {
-  chrome.action.setBadgeText({ text: '', tabId: activeInfo.tabId });
-  chrome.action.setBadgeBackgroundColor({ color: '#81c784', tabId: activeInfo.tabId });
+  const tabId = activeInfo.tabId;
+  const count = badgeCounts[tabId] || 0;
+  chrome.action.setBadgeText({ text: count > 0 ? String(count) : '', tabId: tabId });
+  chrome.action.setBadgeBackgroundColor({ color: '#81c784', tabId: tabId });
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.status === 'loading') {
+    delete badgeCounts[tabId];
     chrome.action.setBadgeText({ text: '', tabId: tabId });
   }
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  delete badgeCounts[tabId];
 });
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
@@ -23,6 +32,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     const tabId = sender.tab ? sender.tab.id : null;
     if (tabId) {
       const count = message.count || 0;
+      badgeCounts[tabId] = count;
       chrome.action.setBadgeText({ text: count > 0 ? String(count) : '', tabId: tabId });
       chrome.action.setBadgeBackgroundColor({ color: '#81c784', tabId: tabId });
     }
@@ -48,6 +58,30 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else {
         sendResponse({ success: false, error: '执行失败' });
       }
+    }).catch((e) => {
+      sendResponse({ success: false, error: e.message });
+    });
+    return true;
+  }
+  if (message.type === 'injectNetworkMonitor') {
+    chrome.scripting.executeScript({
+      target: { tabId: sender.tab.id },
+      world: 'MAIN',
+      files: ['network_monitor.js']
+    }).then((results) => {
+      sendResponse({ success: true });
+    }).catch((e) => {
+      sendResponse({ success: false, error: e.message });
+    });
+    return true;
+  }
+  if (message.type === 'removeNetworkMonitor') {
+    chrome.scripting.executeScript({
+      target: { tabId: sender.tab.id },
+      world: 'MAIN',
+      func: () => { window.__aiNetMonitorActive = false; }
+    }).then((results) => {
+      sendResponse({ success: true });
     }).catch((e) => {
       sendResponse({ success: false, error: e.message });
     });
