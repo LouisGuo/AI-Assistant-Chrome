@@ -527,8 +527,50 @@ const refMarkers = new Map();
             }
             .ai-net-dialog-body {
                 flex: 1;
-                overflow-y: auto;
+                overflow: hidden;
                 padding: 0;
+                display: flex;
+            }
+            .ai-net-list-pane {
+                flex: 1;
+                min-width: 200px;
+                overflow-y: auto;
+            }
+            .ai-net-resizer {
+                width: 4px;
+                cursor: col-resize;
+                background: #e0e0e0;
+                flex-shrink: 0;
+                transition: background 0.15s;
+            }
+            .ai-net-resizer:hover,
+            .ai-net-resizer.dragging {
+                background: #667eea;
+            }
+            .ai-net-detail-pane {
+                width: 45%;
+                min-width: 200px;
+                max-width: 70%;
+                flex-shrink: 0;
+                display: none;
+                flex-direction: column;
+                overflow: hidden;
+                background: #fafafa;
+            }
+            .ai-net-detail-pane.open {
+                display: flex;
+            }
+            .ai-net-detail-pane-header {
+                padding: 8px 12px;
+                display: flex;
+                justify-content: flex-start;
+                align-items: center;
+                flex-shrink: 0;
+            }
+            .ai-net-detail-pane-body {
+                flex: 1;
+                overflow: auto;
+                padding: 12px;
             }
             .ai-net-item {
                 display: flex;
@@ -543,6 +585,9 @@ const refMarkers = new Map();
                 background: #fafafa;
             }
             .ai-net-item.selected {
+                background: #e8eaf6;
+            }
+            .ai-net-item.active {
                 background: #e8eaf6;
             }
             .ai-net-item input[type="checkbox"] {
@@ -593,6 +638,22 @@ const refMarkers = new Map();
                 flex-shrink: 0;
                 font-weight: 500;
             }
+            .ai-net-size {
+                font-size: 11px;
+                font-weight: 600;
+                color: #666;
+                flex-shrink: 0;
+                min-width: 50px;
+                text-align: right;
+            }
+            .ai-net-duration {
+                font-size: 11px;
+                font-weight: 600;
+                color: #666;
+                flex-shrink: 0;
+                min-width: 50px;
+                text-align: right;
+            }
             .ai-net-toolbar {
                 padding: 8px 16px;
                 background: #fafafa;
@@ -602,37 +663,7 @@ const refMarkers = new Map();
                 gap: 10px;
                 flex-shrink: 0;
             }
-            .ai-net-detail-panel {
-                position: fixed;
-                top: 50%;
-                left: 50%;
-                transform: translate(-50%, -50%);
-                width: 80%;
-                max-width: 900px;
-                height: 80%;
-                background: white;
-                border-radius: 12px;
-                box-shadow: 0 4px 30px rgba(0,0,0,0.3);
-                z-index: 1000000;
-                display: flex;
-                flex-direction: column;
-                overflow: hidden;
-            }
-            .ai-net-detail-header {
-                background: linear-gradient(135deg, #667eea, #764ba2);
-                color: white;
-                padding: 12px 16px;
-                font-weight: 600;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                flex-shrink: 0;
-            }
-            .ai-net-detail-body {
-                flex: 1;
-                overflow: auto;
-                padding: 12px;
-            }
+
             .ai-net-detail-section {
                 margin-bottom: 12px;
             }
@@ -2433,6 +2464,19 @@ stop: function() {
         };
     }
 
+    function formatSize(bytes) {
+        if (bytes === undefined || bytes === null || bytes === 0) return '0 B';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function formatDuration(ms) {
+        if (ms === undefined || ms === null || ms === 0) return '0 ms';
+        if (ms < 1000) return ms + ' ms';
+        return (ms / 1000).toFixed(2) + ' s';
+    }
+
     function showNetworkRequestsDialog(requests) {
         const completedRequests = requests.filter(r => !r.pending);
         if (completedRequests.length === 0) {
@@ -2566,22 +2610,125 @@ stop: function() {
 
         const body = document.createElement('div');
         body.className = 'ai-net-dialog-body';
+
+        const listPane = document.createElement('div');
+        listPane.className = 'ai-net-list-pane';
+        body.appendChild(listPane);
+
+        const resizer = document.createElement('div');
+        resizer.className = 'ai-net-resizer';
+        body.appendChild(resizer);
+
+        const detailPane = document.createElement('div');
+        detailPane.className = 'ai-net-detail-pane';
+
+        const detailHeader = document.createElement('div');
+        detailHeader.className = 'ai-net-detail-pane-header';
+        const detailCloseBtn = document.createElement('span');
+        detailCloseBtn.style.cssText = 'cursor:pointer;font-size:16px;line-height:1;color:#999;border-radius:50%;width:24px;height:24px;display:flex;align-items:center;justify-content:center;transition:background 0.15s;';
+        detailCloseBtn.onmouseenter = () => { detailCloseBtn.style.background = 'rgba(0,0,0,0.08)'; };
+        detailCloseBtn.onmouseleave = () => { detailCloseBtn.style.background = 'none'; };
+        detailCloseBtn.textContent = '\u2715';
+        detailCloseBtn.onclick = () => {
+            detailPane.classList.remove('open');
+            if (activeItem) { activeItem.classList.remove('active'); activeItem = null; }
+        };
+        detailHeader.appendChild(detailCloseBtn);
+        detailPane.appendChild(detailHeader);
+
+        const detailBody = document.createElement('div');
+        detailBody.className = 'ai-net-detail-pane-body';
+        detailPane.appendChild(detailBody);
+
+        body.appendChild(detailPane);
+
         dialog.appendChild(body);
 
         overlay.appendChild(dialog);
         document.body.appendChild(overlay);
 
         const escHandler = (e) => {
-            if (e.key === 'Escape') { overlay.remove(); document.removeEventListener('keydown', escHandler); }
+            if (e.key === 'Escape') { overlay.remove(); document.removeEventListener('keydown', escHandler); document.removeEventListener('keydown', arrowHandler); }
         };
         document.addEventListener('keydown', escHandler);
-        overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay) {
+                overlay.remove();
+                document.removeEventListener('keydown', escHandler);
+                document.removeEventListener('keydown', arrowHandler);
+            }
+        });
+
+        resizer.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            resizer.classList.add('dragging');
+            const startX = e.clientX;
+            const startDetailWidth = detailPane.offsetWidth;
+            const bodyRect = body.getBoundingClientRect();
+
+            function onMouseMove(e2) {
+                const dx = startX - e2.clientX;
+                let newWidth = startDetailWidth + dx;
+                const minW = 200;
+                const maxW = bodyRect.width - 200;
+                if (newWidth < minW) newWidth = minW;
+                if (newWidth > maxW) newWidth = maxW;
+                detailPane.style.width = newWidth + 'px';
+            }
+            function onMouseUp() {
+                resizer.classList.remove('dragging');
+                document.removeEventListener('mousemove', onMouseMove);
+                document.removeEventListener('mouseup', onMouseUp);
+            }
+            document.addEventListener('mousemove', onMouseMove);
+            document.addEventListener('mouseup', onMouseUp);
+        });
 
         let items = [];
+        let activeItem = null;
+
+        function showDetailInPane(req) {
+            detailBody.innerHTML = '';
+
+            function addSection(title, content) {
+                const section = document.createElement('div');
+                section.className = 'ai-net-detail-section';
+                const titleEl = document.createElement('div');
+                titleEl.className = 'ai-net-detail-section-title';
+                titleEl.textContent = title;
+                section.appendChild(titleEl);
+                const pre = document.createElement('pre');
+                pre.textContent = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
+                section.appendChild(pre);
+                detailBody.appendChild(section);
+            }
+
+            addSection('General', 'Method: ' + req.method + '\nURL: ' + req.url + '\nStatus: ' + (req.status || 'pending') + '\nType: ' + (req.type || 'unknown') + '\nSize: ' + formatSize(req.size || 0) + '\nDuration: ' + formatDuration(req.duration || 0));
+            if (req.reqHeaders && Object.keys(req.reqHeaders).length > 0) {
+                addSection('Request Headers', JSON.stringify(req.reqHeaders, null, 2));
+            }
+            if (req.reqBody) {
+                let bodyContent = req.reqBody;
+                try { bodyContent = JSON.stringify(JSON.parse(bodyContent), null, 2); } catch {}
+                addSection('Request Body', bodyContent);
+            }
+            if (req.resHeaders && Object.keys(req.resHeaders).length > 0) {
+                addSection('Response Headers', JSON.stringify(req.resHeaders, null, 2));
+            }
+            if (req.resBody) {
+                let resContent = req.resBody;
+                try { resContent = JSON.stringify(JSON.parse(resContent), null, 2); } catch {}
+                addSection('Response Body', resContent);
+            }
+
+            detailPane.classList.add('open');
+        }
 
         function renderList() {
-            body.innerHTML = '';
+            listPane.innerHTML = '';
             items = [];
+            activeItem = null;
+            detailPane.classList.remove('open');
             const filtered = activeTab === 'All' ? completedRequests : completedRequests.filter(r => getResourceType(r) === activeTab);
 
             selectAllCb.checked = false;
@@ -2591,7 +2738,7 @@ stop: function() {
                 const empty = document.createElement('div');
                 empty.style.cssText = 'text-align:center;padding:40px;color:#999;font-size:14px;';
                 empty.textContent = '\u65E0\u5339\u914D\u8BF7\u6C42';
-                body.appendChild(empty);
+                listPane.appendChild(empty);
                 return;
             }
 
@@ -2629,28 +2776,35 @@ stop: function() {
                 else statusSpan.classList.add('spending');
                 statusSpan.textContent = req.status || '---';
 
+                const sizeSpan = document.createElement('span');
+                sizeSpan.className = 'ai-net-size';
+                sizeSpan.textContent = formatSize(req.size || 0);
+
+                const durationSpan = document.createElement('span');
+                durationSpan.className = 'ai-net-duration';
+                durationSpan.textContent = formatDuration(req.duration || 0);
+
                 item.appendChild(cb);
                 item.appendChild(methodSpan);
                 item.appendChild(rtSpan);
                 item.appendChild(urlSpan);
+                item.appendChild(sizeSpan);
+                item.appendChild(durationSpan);
                 item.appendChild(statusSpan);
 
                 item.addEventListener('click', (e) => {
                     if (e.target === cb) return;
-                    cb.checked = !cb.checked;
-                    item.classList.toggle('selected', cb.checked);
+                    if (activeItem) activeItem.classList.remove('active');
+                    activeItem = item;
+                    item.classList.add('active');
+                    showDetailInPane(req);
                 });
                 cb.addEventListener('change', () => {
                     item.classList.toggle('selected', cb.checked);
                 });
 
-                urlSpan.addEventListener('dblclick', (e) => {
-                    e.stopPropagation();
-                    showRequestDetail(req);
-                });
-
-                body.appendChild(item);
-                items.push({ item, cb });
+                listPane.appendChild(item);
+                items.push({ item, cb, req });
             });
         }
 
@@ -2663,6 +2817,26 @@ stop: function() {
         });
 
         renderList();
+
+        const arrowHandler = (e) => {
+            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+            if (!detailPane.classList.contains('open')) return;
+            e.preventDefault();
+            const idx = items.findIndex(({ item }) => item === activeItem);
+            let newIdx;
+            if (e.key === 'ArrowDown') {
+                newIdx = idx < items.length - 1 ? idx + 1 : idx;
+            } else {
+                newIdx = idx > 0 ? idx - 1 : idx;
+            }
+            if (newIdx === idx) return;
+            if (activeItem) activeItem.classList.remove('active');
+            activeItem = items[newIdx].item;
+            activeItem.classList.add('active');
+            showDetailInPane(items[newIdx].req);
+            activeItem.scrollIntoView({ block: 'nearest' });
+        };
+        document.addEventListener('keydown', arrowHandler);
 
         function showRefNameDialog(selectedReqs, parentOverlay) {
             const refOverlay = document.createElement('div');
@@ -2721,63 +2895,6 @@ stop: function() {
 
             setTimeout(() => nameInput.focus(), 50);
         }
-    }
-
-    function showRequestDetail(req) {
-        const panel = document.createElement('div');
-        panel.className = 'ai-net-detail-panel';
-
-        const header = document.createElement('div');
-        header.className = 'ai-net-detail-header';
-        header.innerHTML = '<span>' + escapeHtml(req.method + ' ' + req.url) + '</span>';
-        const closeBtn = document.createElement('span');
-        closeBtn.style.cssText = 'cursor:pointer;font-size:20px;line-height:1;';
-        closeBtn.textContent = '\u2715';
-        closeBtn.onclick = () => panel.remove();
-        header.appendChild(closeBtn);
-        panel.appendChild(header);
-
-        const detailBody = document.createElement('div');
-        detailBody.className = 'ai-net-detail-body';
-
-        function addSection(title, content) {
-            const section = document.createElement('div');
-            section.className = 'ai-net-detail-section';
-            const titleEl = document.createElement('div');
-            titleEl.className = 'ai-net-detail-section-title';
-            titleEl.textContent = title;
-            section.appendChild(titleEl);
-            const pre = document.createElement('pre');
-            pre.textContent = typeof content === 'string' ? content : JSON.stringify(content, null, 2);
-            section.appendChild(pre);
-            detailBody.appendChild(section);
-        }
-
-        addSection('General', 'Method: ' + req.method + '\nURL: ' + req.url + '\nStatus: ' + (req.status || 'pending') + '\nType: ' + (req.type || 'unknown'));
-        if (req.reqHeaders && Object.keys(req.reqHeaders).length > 0) {
-            addSection('Request Headers', JSON.stringify(req.reqHeaders, null, 2));
-        }
-        if (req.reqBody) {
-            let bodyContent = req.reqBody;
-            try { bodyContent = JSON.stringify(JSON.parse(bodyContent), null, 2); } catch {}
-            addSection('Request Body', bodyContent);
-        }
-        if (req.resHeaders && Object.keys(req.resHeaders).length > 0) {
-            addSection('Response Headers', JSON.stringify(req.resHeaders, null, 2));
-        }
-        if (req.resBody) {
-            let resContent = req.resBody;
-            try { resContent = JSON.stringify(JSON.parse(resContent), null, 2); } catch {}
-            addSection('Response Body', resContent);
-        }
-
-        panel.appendChild(detailBody);
-        document.body.appendChild(panel);
-
-        const escHandler = (e) => {
-            if (e.key === 'Escape') { panel.remove(); document.removeEventListener('keydown', escHandler); }
-        };
-        document.addEventListener('keydown', escHandler);
     }
 
     function addNetworkRefToInput(refName, selectedReqs) {

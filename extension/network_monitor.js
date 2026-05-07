@@ -82,13 +82,15 @@
       var entry = {
         id: rid, type: "fetch", method: method, url: url,
         reqHeaders: reqHeaders, reqBody: bodyStr,
-        status: null, resHeaders: {}, resBody: null, pending: true, timestamp: Date.now(), resourceType: "Fetch/XHR"
+        status: null, resHeaders: {}, resBody: null, pending: true, timestamp: Date.now(), resourceType: "Fetch/XHR",
+        startTime: Date.now(), size: 0, duration: 0
       };
       _send("req", entry);
       console.log("[AI Assistant] Fetch intercepted:", method, url);
     } catch(e) {
       console.error("[AI Assistant] Fetch monitor error:", e);
     }
+    var fetchStartTime = Date.now();
     return origFetch.apply(this, arguments).then(function(resp) {
       try {
         var resHeaders = {};
@@ -96,17 +98,21 @@
           resp.headers.forEach(function(v, k) { resHeaders[k] = v; });
         } catch(hErr) {}
         var currentRid = rid;
+        var contentLength = 0;
+        try { contentLength = parseInt(resHeaders["content-length"], 10) || 0; } catch(e) {}
+        var fetchDuration = Date.now() - fetchStartTime;
         resp.clone().text().then(function(text) {
-          _send("res", { id: currentRid, status: resp.status, resHeaders: resHeaders, resBody: text ? text.substring(0, 50000) : null, resourceType: _classifyUrl(url, resHeaders["content-type"]), pending: false });
+          var responseSize = contentLength > 0 ? contentLength : (text ? text.length : 0);
+          _send("res", { id: currentRid, status: resp.status, resHeaders: resHeaders, resBody: text ? text.substring(0, 50000) : null, resourceType: _classifyUrl(url, resHeaders["content-type"]), pending: false, size: responseSize, duration: fetchDuration });
         }).catch(function() {
-          _send("res", { id: currentRid, status: resp.status, resHeaders: resHeaders, resBody: null, resourceType: _classifyUrl(url, resHeaders["content-type"]), pending: false });
+          _send("res", { id: currentRid, status: resp.status, resHeaders: resHeaders, resBody: null, resourceType: _classifyUrl(url, resHeaders["content-type"]), pending: false, size: contentLength, duration: fetchDuration });
         });
       } catch(e2) {
         console.error("[AI Assistant] Fetch response monitor error:", e2);
       }
       return resp;
     }).catch(function(err) {
-      try { _send("res", { id: rid, status: 0, resHeaders: {}, resBody: "Error: " + (err.message || String(err)), pending: false }); } catch(e3) {}
+      try { _send("res", { id: rid, status: 0, resHeaders: {}, resBody: "Error: " + (err.message || String(err)), pending: false, size: 0, duration: Date.now() - fetchStartTime }); } catch(e3) {}
       throw err;
     });
   };
@@ -153,6 +159,9 @@
         this.__aiNetMeta.status = null;
         this.__aiNetMeta.resHeaders = {};
         this.__aiNetMeta.resBody = null;
+        this.__aiNetMeta.startTime = Date.now();
+        this.__aiNetMeta.size = 0;
+        this.__aiNetMeta.duration = 0;
         var metaCopy = JSON.parse(JSON.stringify(this.__aiNetMeta));
         _send("req", metaCopy);
         console.log("[AI Assistant] XHR intercepted:", this.__aiNetMeta.method, this.__aiNetMeta.url);
@@ -171,13 +180,17 @@
             var resBody = null;
             try { resBody = (xhr.responseType === "" || xhr.responseType === "text") ? xhr.responseText.substring(0, 50000) : "[non-text: " + xhr.responseType + "]"; } catch(e) { resBody = "[unreadable]"; }
             var ct = resHeaders["content-type"] || "";
-            _send("res", { id: rid, status: xhr.status, resHeaders: resHeaders, resBody: resBody, resourceType: _classifyUrl(xhr.__aiNetMeta ? xhr.__aiNetMeta.url : "", ct), pending: false });
+            var contentLength = 0;
+            try { contentLength = parseInt(resHeaders["content-length"], 10) || 0; } catch(e) {}
+            var responseSize = contentLength > 0 ? contentLength : (resBody ? resBody.length : 0);
+            var xhrDuration = xhr.__aiNetMeta ? Date.now() - xhr.__aiNetMeta.startTime : 0;
+            _send("res", { id: rid, status: xhr.status, resHeaders: resHeaders, resBody: resBody, resourceType: _classifyUrl(xhr.__aiNetMeta ? xhr.__aiNetMeta.url : "", ct), pending: false, size: responseSize, duration: xhrDuration });
           } catch(e) {
             console.error("[AI Assistant] XHR load monitor error:", e);
           }
         });
         xhr.addEventListener("error", function() {
-          try { _send("res", { id: rid, status: 0, resHeaders: {}, resBody: "Network Error", pending: false }); } catch(e) {}
+          try { _send("res", { id: rid, status: 0, resHeaders: {}, resBody: "Network Error", pending: false, size: 0, duration: 0 }); } catch(e) {}
         });
       }
     } catch(e) {
