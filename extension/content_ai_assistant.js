@@ -2424,6 +2424,63 @@ stop: function() {
     function startNetworkMonitoring() {
         const requestIdMap = new Map();
         const requests = collectedNetworkRequests;
+        const perfDataMap = new Map();
+
+        function matchRequestByUrl(url) {
+            for (let i = requests.length - 1; i >= 0; i--) {
+                if (requests[i].url === url) return i;
+            }
+            return -1;
+        }
+
+        function applyPerfData(url, size, duration, resourceType) {
+            const idx = matchRequestByUrl(url);
+            if (idx >= 0) {
+                if (size > 0 && (!requests[idx].size || requests[idx].size === 0)) {
+                    requests[idx].size = size;
+                }
+                if (duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) {
+                    requests[idx].duration = duration;
+                }
+            } else {
+                const existing = perfDataMap.get(url);
+                if (!existing || size > existing.size) {
+                    perfDataMap.set(url, { size, duration, resourceType: resourceType || 'Other' });
+                }
+            }
+        }
+
+        function flushOrphanPerfEntries() {
+            perfDataMap.forEach((perf, url) => {
+                const idx = matchRequestByUrl(url);
+                if (idx >= 0) {
+                    if (perf.size > 0 && (!requests[idx].size || requests[idx].size === 0)) {
+                        requests[idx].size = perf.size;
+                    }
+                    if (perf.duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) {
+                        requests[idx].duration = perf.duration;
+                    }
+                } else {
+                    requests.push({
+                        id: 'perf_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+                        type: 'resource',
+                        method: 'GET',
+                        url: url,
+                        reqHeaders: {},
+                        reqBody: null,
+                        status: 200,
+                        resHeaders: {},
+                        resBody: null,
+                        pending: false,
+                        timestamp: Date.now(),
+                        resourceType: perf.resourceType || 'Other',
+                        size: perf.size || 0,
+                        duration: perf.duration || 0
+                    });
+                }
+            });
+            perfDataMap.clear();
+        }
 
         const onMessage = (e) => {
             if (!e.data || !e.data.__aiNet) return;
@@ -2436,19 +2493,62 @@ stop: function() {
                 return;
             }
             if (!detail) return;
-            console.log('[AI Assistant] Network monitor received:', type, detail.id, detail.url || '');
             if (type === 'req') {
                 requestIdMap.set(detail.id, requests.length);
+                const pendingPerf = perfDataMap.get(detail.url);
+                if (pendingPerf) {
+                    if (pendingPerf.size > 0) detail.size = pendingPerf.size;
+                    if (pendingPerf.duration > 0) detail.duration = pendingPerf.duration;
+                    perfDataMap.delete(detail.url);
+                }
                 requests.push(detail);
             } else if (type === 'res') {
                 const idx = requestIdMap.get(detail.id);
                 if (idx !== undefined && requests[idx]) {
                     Object.assign(requests[idx], detail);
                 }
+            } else if (type === 'perf') {
+                applyPerfData(detail.url, detail.size, detail.duration, detail.resourceType);
+            }
+        };
+
+        const onChromeMessage = (message) => {
+            if (message.type !== 'aiNetWebRequest') return;
+            const data = message.data;
+            const phase = message.phase;
+
+            if (phase === 'req') {
+                const existingIdx = matchRequestByUrl(data.url);
+                if (existingIdx >= 0) {
+                    requestIdMap.set(data.id, existingIdx);
+                    return;
+                }
+                const pendingPerf = perfDataMap.get(data.url);
+                if (pendingPerf) {
+                    if (pendingPerf.size > 0) data.size = pendingPerf.size;
+                    if (pendingPerf.duration > 0) data.duration = pendingPerf.duration;
+                    perfDataMap.delete(data.url);
+                }
+                requestIdMap.set(data.id, requests.length);
+                requests.push(data);
+            } else if (phase === 'res') {
+                const idx = requestIdMap.get(data.id);
+                if (idx !== undefined && requests[idx]) {
+                    if (data.size > 0 && (!requests[idx].size || requests[idx].size === 0)) {
+                        requests[idx].size = data.size;
+                    }
+                    if (data.duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) {
+                        requests[idx].duration = data.duration;
+                    }
+                    Object.assign(requests[idx], data);
+                }
             }
         };
 
         window.addEventListener('message', onMessage);
+        chrome.runtime.onMessage.addListener(onChromeMessage);
+
+        setTimeout(flushOrphanPerfEntries, 2000);
 
         console.log('[AI Assistant] Starting network monitoring...');
         try {
@@ -2459,8 +2559,10 @@ stop: function() {
 
         networkMonitorCleanup = () => {
             window.removeEventListener('message', onMessage);
+            chrome.runtime.onMessage.removeListener(onChromeMessage);
             chrome.runtime.sendMessage({ type: 'removeNetworkMonitor' });
             requestIdMap.clear();
+            perfDataMap.clear();
         };
     }
 
@@ -2543,7 +2645,7 @@ stop: function() {
         });
         counts['All'] = completedRequests.length;
 
-        let activeTab = 'All';
+        let activeTab = 'Fetch/XHR';
         const tabButtons = {};
 
         tabDefs.forEach(tab => {

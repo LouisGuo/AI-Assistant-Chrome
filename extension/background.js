@@ -1,4 +1,143 @@
 const badgeCounts = {};
+const monitoredTabs = new Set();
+
+function classifyResourceType(url, contentType) {
+  if (url) {
+    try {
+      var u = new URL(url);
+      if (u.pathname === "/" || u.pathname === "") return "Doc";
+      var segments = u.pathname.split("/");
+      var lastSegment = segments[segments.length - 1];
+      var dotIdx = lastSegment.lastIndexOf(".");
+      if (dotIdx >= 0) {
+        var ext = lastSegment.substring(dotIdx + 1).toLowerCase();
+        switch (ext) {
+          case "html": case "htm": return "Doc";
+          case "css": return "CSS";
+          case "js": case "mjs": return "JS";
+          case "woff": case "woff2": case "ttf": case "otf": case "eot": return "Font";
+          case "png": case "jpg": case "jpeg": case "gif": case "svg": case "webp": case "ico": case "bmp": case "avif": return "Img";
+          case "mp3": case "mp4": case "wav": case "ogg": case "webm": case "flac": case "m4a": case "m3u8": return "Media";
+          case "wasm": return "Wasm";
+          case "webmanifest": return "Manifest";
+          case "zip": case "rar": case "7z": case "gz": case "tar": case "bz2": return "Other";
+        }
+      }
+    } catch(e) {}
+  }
+  if (contentType) {
+    var ct = contentType.toLowerCase();
+    if (ct.includes("text/html")) return "Doc";
+    if (ct.includes("css")) return "CSS";
+    if (ct.includes("javascript")) return "JS";
+    if (ct.includes("font")) return "Font";
+    if (ct.includes("image/")) return "Img";
+    if (ct.includes("video/") || ct.includes("audio/") || ct.includes("mpegurl")) return "Media";
+    if (ct.includes("wasm")) return "Wasm";
+    if (ct.includes("manifest")) return "Manifest";
+  }
+  return "Other";
+}
+
+chrome.webRequest.onBeforeRequest.addListener(
+  (details) => {
+    if (!monitoredTabs.has(details.tabId)) return;
+    if (details.type === "xmlhttprequest" || details.type === "fetch") return;
+    chrome.tabs.sendMessage(details.tabId, {
+      type: 'aiNetWebRequest',
+      phase: 'req',
+      data: {
+        id: 'wr_' + details.requestId,
+        url: details.url,
+        method: details.method || 'GET',
+        type: details.type,
+        resourceType: classifyResourceType(details.url, ''),
+        status: null,
+        reqHeaders: {},
+        resHeaders: {},
+        reqBody: null,
+        resBody: null,
+        pending: true,
+        timestamp: details.timeStamp,
+        size: 0,
+        duration: 0
+      }
+    }).catch(() => {});
+  },
+  { urls: ["<all_urls>"] }
+);
+
+chrome.webRequest.onCompleted.addListener(
+  (details) => {
+    if (!monitoredTabs.has(details.tabId)) return;
+    if (details.type === "xmlhttprequest" || details.type === "fetch") return;
+    var resHeaders = {};
+    if (details.responseHeaders) {
+      details.responseHeaders.forEach(function(h) { resHeaders[h.name.toLowerCase()] = h.value; });
+    }
+    var contentLength = 0;
+    try { contentLength = parseInt(resHeaders["content-length"], 10) || 0; } catch(e) {}
+    chrome.tabs.sendMessage(details.tabId, {
+      type: 'aiNetWebRequest',
+      phase: 'res',
+      data: {
+        id: 'wr_' + details.requestId,
+        status: details.statusCode,
+        resHeaders: resHeaders,
+        resourceType: classifyResourceType(details.url, resHeaders["content-type"] || ''),
+        pending: false,
+        size: contentLength,
+        duration: 0
+      }
+    }).catch(() => {});
+  },
+  { urls: ["<all_urls>"], types: ["main_frame", "sub_frame", "stylesheet", "script", "image", "font", "object", "media", "websocket", "other", "ping", "csp_report", "webbundle"] },
+  ["responseHeaders"]
+);
+
+chrome.webRequest.onErrorOccurred.addListener(
+  (details) => {
+    if (!monitoredTabs.has(details.tabId)) return;
+    if (details.type === "xmlhttprequest" || details.type === "fetch") return;
+    chrome.tabs.sendMessage(details.tabId, {
+      type: 'aiNetWebRequest',
+      phase: 'res',
+      data: {
+        id: 'wr_' + details.requestId,
+        status: 0,
+        resHeaders: {},
+        resBody: 'Error: ' + details.error,
+        resourceType: classifyResourceType(details.url, ''),
+        pending: false,
+        size: 0,
+        duration: 0
+      }
+    }).catch(() => {});
+  },
+  { urls: ["<all_urls>"] }
+);
+
+chrome.webNavigation.onHistoryStateUpdated.addListener((details) => {
+  if (details.frameId !== 0) return;
+  console.log('[AI Assistant] onHistoryStateUpdated:', details.tabId, details.url);
+  try {
+    chrome.tabs.sendMessage(details.tabId, {
+      type: 'aiNetUrlChange',
+      url: details.url
+    }).catch(() => {});
+  } catch(e) {}
+});
+
+chrome.webNavigation.onReferenceFragmentUpdated.addListener((details) => {
+  if (details.frameId !== 0) return;
+  console.log('[AI Assistant] onReferenceFragmentUpdated:', details.tabId, details.url);
+  try {
+    chrome.tabs.sendMessage(details.tabId, {
+      type: 'aiNetUrlChange',
+      url: details.url
+    }).catch(() => {});
+  } catch(e) {}
+});
 
 chrome.action.onClicked.addListener((tab) => {
   if (tab.id) {
@@ -64,6 +203,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.type === 'injectNetworkMonitor') {
+    monitoredTabs.add(sender.tab.id);
     chrome.scripting.executeScript({
       target: { tabId: sender.tab.id },
       world: 'MAIN',
@@ -76,6 +216,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
   if (message.type === 'removeNetworkMonitor') {
+    monitoredTabs.delete(sender.tab.id);
     chrome.scripting.executeScript({
       target: { tabId: sender.tab.id },
       world: 'MAIN',

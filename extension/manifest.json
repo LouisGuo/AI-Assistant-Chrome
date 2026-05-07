@@ -7,7 +7,9 @@
     "activeTab",
     "scripting",
     "storage",
-    "tabs"
+    "tabs",
+    "webRequest",
+    "webNavigation"
   ],
   "host_permissions": [
     "*://*.lianjia.com/*",

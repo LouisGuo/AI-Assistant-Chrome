@@ -199,4 +199,27 @@
     return origSend.apply(this, arguments);
   };
   console.log("[AI Assistant] Network monitor: fetch and XHR patched successfully");
+  if (typeof PerformanceObserver !== "undefined") {
+    try {
+      var perfObs = new PerformanceObserver(function(list) {
+        var entries = list.getEntries();
+        for (var i = 0; i < entries.length; i++) {
+          var entry = entries[i];
+          if (entry.entryType === "resource") {
+            _send("perf", {
+              url: entry.name,
+              size: entry.transferSize > 0 ? entry.transferSize : (entry.encodedBodySize || 0),
+              duration: Math.round(entry.duration) || 0,
+              startTime: Math.round(entry.startTime) || 0,
+              resourceType: _classifyUrl(entry.name, '')
+            });
+          }
+        }
+      });
+      perfObs.observe({ type: "resource", buffered: true });
+      console.log("[AI Assistant] PerformanceObserver for resource timing active");
+    } catch(e) {
+      console.error("[AI Assistant] PerformanceObserver error:", e);
+    }
+  }
 })();
