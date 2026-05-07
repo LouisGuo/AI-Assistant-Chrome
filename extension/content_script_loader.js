@@ -27,7 +27,7 @@
 
   function parseMatchPatterns(content) {
     const patterns = [];
-    const matchRegex = /\/\/\s*@match\s+(.+)/gi;
+    const matchRegex = /\/\/\s*@(?:match|include)\s+(.+)/gi;
     let match;
     while ((match = matchRegex.exec(content)) !== null) {
       patterns.push(match[1].trim());
