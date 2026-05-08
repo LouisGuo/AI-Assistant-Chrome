@@ -12,7 +12,6 @@
     "webNavigation"
   ],
   "host_permissions": [
-    "*://*.lianjia.com/*",
     "*://*/*",
     "https://improve-bath-unmanned.ngrok-free.dev/*"
   ],
