@@ -91,6 +91,27 @@ python merge_html.py
 
 将 `site/index.html` 中的外部 CSS、JS、图片资源内联为 base64，输出到 `site/index_dist.html`，生成可独立分发的单文件。
 
+
+
+## 启动opencode服务
+OPENCODE_SERVER_USERNAME=oword OPENCODE_SERVER_PASSWORD=1qaz2wsx@E opencode serve --hostname 0.0.0.0  --port 6904
+帮我把这个命令做到开机自启动中去，确保opencode服务在服务器重启后能够自动启动。另外如何确保这个进程一直存在，异常退出时能够自动重启。
+
+
+## 配置nginx代理
+nginx 36904
+帮忙配置一个nginx代理，将36904端口的流量转发到6904端口，所有请求都支持所有域名的跨域， 除了允许的常用header外，要特别加上ngrok-skip-browser-warning头。并且在转发给下游时，移除所有来源Host的头信息。
+
+
+## 配置ngrok
+
+snap install ngrok
+ngrok config add-authtoken 3DAPKEcjmfCVxEK7vvGSlvIwJDQ_4o7XswGfsnkGPwrS3z9rR
+ngrok http --url=improve-bath-unmanned.ngrok-free.dev 36904
+帮我把这个命令做到开机自启动中去，确保ngrok服务在服务器重启后能够自动启动。另外如何确保这个进程一直存在，异常退出时能够自动重启。
+
+
+
 ## 技术架构
 
 - **Manifest V3** - 使用 Chrome 最新的扩展清单版本
