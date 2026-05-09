@@ -2425,6 +2425,7 @@ stop: function() {
         const requestIdMap = new Map();
         const requests = collectedNetworkRequests;
         const perfDataMap = new Map();
+        const monitorStartTime = Date.now();
 
         function matchRequestByUrl(url) {
             for (let i = requests.length - 1; i >= 0; i--) {
@@ -2494,6 +2495,7 @@ stop: function() {
             }
             if (!detail) return;
             if (type === 'req') {
+                if (detail.timestamp && detail.timestamp < monitorStartTime) return;
                 requestIdMap.set(detail.id, requests.length);
                 const pendingPerf = perfDataMap.get(detail.url);
                 if (pendingPerf) {
@@ -2518,6 +2520,7 @@ stop: function() {
             const phase = message.phase;
 
             if (phase === 'req') {
+                if (data.timestamp && data.timestamp < monitorStartTime) return;
                 const existingIdx = matchRequestByUrl(data.url);
                 if (existingIdx >= 0) {
                     requestIdMap.set(data.id, existingIdx);
@@ -2548,7 +2551,7 @@ stop: function() {
         window.addEventListener('message', onMessage);
         chrome.runtime.onMessage.addListener(onChromeMessage);
 
-        setTimeout(flushOrphanPerfEntries, 2000);
+        const perfTimer = setTimeout(flushOrphanPerfEntries, 2000);
 
         console.log('[Prompt Monkey] Starting network monitoring...');
         try {
@@ -2558,6 +2561,7 @@ stop: function() {
         }
 
         networkMonitorCleanup = () => {
+            clearTimeout(perfTimer);
             window.removeEventListener('message', onMessage);
             chrome.runtime.onMessage.removeListener(onChromeMessage);
             chrome.runtime.sendMessage({ type: 'removeNetworkMonitor' });

@@ -2,6 +2,11 @@
   if (window.__aiNetMonitorActive) { console.log("[Prompt Monkey] Network monitor already active, skipping"); return; }
   window.__aiNetMonitorActive = true;
   console.log("[Prompt Monkey] Network monitor injected and active");
+  var origFetch = window.fetch;
+  var origOpen = XMLHttpRequest.prototype.open;
+  var origSend = XMLHttpRequest.prototype.send;
+  var origSetReqHeader = XMLHttpRequest.prototype.setRequestHeader;
+  var perfObs = null;
   var _classifyUrl = function(url, contentType) {
     if (url) {
       try {
@@ -28,6 +33,7 @@
     return "Fetch/XHR";
   };
   var _send = function(type, data) {
+    if (!window.__aiNetMonitorActive) return;
     try {
       var payload = JSON.stringify(data);
       window.postMessage({ __aiNet: type, payload: payload }, "*");
@@ -35,7 +41,6 @@
       console.error("[Prompt Monkey] postMessage error:", e);
     }
   };
-  var origFetch = window.fetch;
   window.fetch = function() {
     var fetchArgs = arguments;
     var rid = "f_" + Date.now() + "_" + Math.random().toString(36).substr(2,6);
@@ -49,24 +54,24 @@
       if (fetchArgs[1]) {
         method = (fetchArgs[1].method || "GET").toUpperCase();
         var bodyStr = null;
-      if (fetchArgs[1] && fetchArgs[1].body !== undefined && fetchArgs[1].body !== null) {
-        var b = fetchArgs[1].body;
-        if (typeof b === "string") {
-          bodyStr = b.substring(0, 50000);
-        } else if (typeof URLSearchParams !== "undefined" && b instanceof URLSearchParams) {
-          bodyStr = b.toString().substring(0, 50000);
-        } else if (typeof FormData !== "undefined" && b instanceof FormData) {
-          var parts = [];
-          b.forEach(function(v, k) { parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(v)); });
-          bodyStr = parts.join("&").substring(0, 50000);
-        } else if (typeof ArrayBuffer !== "undefined" && b instanceof ArrayBuffer) {
-          bodyStr = "[ArrayBuffer " + b.byteLength + " bytes]";
-        } else if (typeof Blob !== "undefined" && b instanceof Blob) {
-          bodyStr = "[Blob " + b.size + " bytes, type: " + b.type + "]";
-        } else {
-          try { bodyStr = String(b).substring(0, 50000); } catch(e) { bodyStr = "[unknown body type]"; }
+        if (fetchArgs[1] && fetchArgs[1].body !== undefined && fetchArgs[1].body !== null) {
+          var b = fetchArgs[1].body;
+          if (typeof b === "string") {
+            bodyStr = b.substring(0, 50000);
+          } else if (typeof URLSearchParams !== "undefined" && b instanceof URLSearchParams) {
+            bodyStr = b.toString().substring(0, 50000);
+          } else if (typeof FormData !== "undefined" && b instanceof FormData) {
+            var parts = [];
+            b.forEach(function(v, k) { parts.push(encodeURIComponent(k) + "=" + encodeURIComponent(v)); });
+            bodyStr = parts.join("&").substring(0, 50000);
+          } else if (typeof ArrayBuffer !== "undefined" && b instanceof ArrayBuffer) {
+            bodyStr = "[ArrayBuffer " + b.byteLength + " bytes]";
+          } else if (typeof Blob !== "undefined" && b instanceof Blob) {
+            bodyStr = "[Blob " + b.size + " bytes, type: " + b.type + "]";
+          } else {
+            try { bodyStr = String(b).substring(0, 50000); } catch(e) { bodyStr = "[unknown body type]"; }
+          }
         }
-      }
         if (fetchArgs[1].headers) {
           try {
             if (fetchArgs[1].headers instanceof Headers) {
@@ -116,9 +121,6 @@
       throw err;
     });
   };
-  var origOpen = XMLHttpRequest.prototype.open;
-  var origSend = XMLHttpRequest.prototype.send;
-  var origSetReqHeader = XMLHttpRequest.prototype.setRequestHeader;
   XMLHttpRequest.prototype.open = function(method, rawUrl) {
     try {
       var fullUrl;
@@ -201,7 +203,7 @@
   console.log("[Prompt Monkey] Network monitor: fetch and XHR patched successfully");
   if (typeof PerformanceObserver !== "undefined") {
     try {
-      var perfObs = new PerformanceObserver(function(list) {
+      perfObs = new PerformanceObserver(function(list) {
         var entries = list.getEntries();
         for (var i = 0; i < entries.length; i++) {
           var entry = entries[i];
@@ -216,10 +218,22 @@
           }
         }
       });
-      perfObs.observe({ type: "resource", buffered: true });
+      perfObs.observe({ type: "resource" });
       console.log("[Prompt Monkey] PerformanceObserver for resource timing active");
     } catch(e) {
       console.error("[Prompt Monkey] PerformanceObserver error:", e);
     }
   }
+  window.__aiNetMonitorCleanup = function() {
+    window.__aiNetMonitorActive = false;
+    window.fetch = origFetch;
+    XMLHttpRequest.prototype.open = origOpen;
+    XMLHttpRequest.prototype.send = origSend;
+    XMLHttpRequest.prototype.setRequestHeader = origSetReqHeader;
+    if (perfObs) {
+      try { perfObs.disconnect(); } catch(e) {}
+      perfObs = null;
+    }
+    console.log("[Prompt Monkey] Network monitor cleaned up and originals restored");
+  };
 })();

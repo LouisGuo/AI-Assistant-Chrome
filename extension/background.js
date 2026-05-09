@@ -222,7 +222,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     chrome.scripting.executeScript({
       target: { tabId: sender.tab.id },
       world: 'MAIN',
-      func: () => { window.__aiNetMonitorActive = false; }
+      func: () => { if (typeof window.__aiNetMonitorCleanup === 'function') window.__aiNetMonitorCleanup(); }
     }).then((results) => {
       try { sendResponse({ success: true }); } catch(_) {}
     }).catch((e) => {
