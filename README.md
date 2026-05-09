@@ -1,4 +1,4 @@
-# AI Assistant Chrome
+# Prompt Monkey
 
 用自然语言生成浏览器用户脚本的 Chrome 扩展插件。无需编程基础，只需描述你想要的功能，AI 助手就能生成完整可运行的用户脚本，一键增强浏览器能力。
 
@@ -122,4 +122,4 @@ ngrok http --url=improve-bath-unmanned.ngrok-free.dev 36904
 
 ## 许可证
 
-© 2024 AI Assistant Chrome. All rights reserved.
+© 2024 Prompt Monkey. All rights reserved.

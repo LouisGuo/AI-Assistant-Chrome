@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "AI Assistant Chrome",
+  "name": "Prompt Monkey",
   "version": "1.0",
   "description": "AI脚本生成助手",
   "permissions": [
