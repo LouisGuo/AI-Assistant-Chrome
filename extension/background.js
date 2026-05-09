@@ -144,7 +144,7 @@ chrome.action.onClicked.addListener((tab) => {
     chrome.scripting.executeScript({
       target: { tabId: tab.id },
       files: ["content_ai_assistant.js"]
-    });
+    }).catch(() => {});
   }
 });
 
@@ -192,13 +192,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       },
       args: [message.code]
     }).then((results) => {
-      if (results && results[0] && results[0].result) {
-        sendResponse(results[0].result);
-      } else {
-        sendResponse({ success: false, error: '执行失败' });
-      }
+      try {
+        if (results && results[0] && results[0].result) {
+          sendResponse(results[0].result);
+        } else {
+          sendResponse({ success: false, error: '执行失败' });
+        }
+      } catch(_) {}
     }).catch((e) => {
-      sendResponse({ success: false, error: e.message });
+      try { sendResponse({ success: false, error: e.message }); } catch(_) {}
     });
     return true;
   }
@@ -209,9 +211,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       world: 'MAIN',
       files: ['network_monitor.js']
     }).then((results) => {
-      sendResponse({ success: true });
+      try { sendResponse({ success: true }); } catch(_) {}
     }).catch((e) => {
-      sendResponse({ success: false, error: e.message });
+      try { sendResponse({ success: false, error: e.message }); } catch(_) {}
     });
     return true;
   }
@@ -222,9 +224,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       world: 'MAIN',
       func: () => { window.__aiNetMonitorActive = false; }
     }).then((results) => {
-      sendResponse({ success: true });
+      try { sendResponse({ success: true }); } catch(_) {}
     }).catch((e) => {
-      sendResponse({ success: false, error: e.message });
+      try { sendResponse({ success: false, error: e.message }); } catch(_) {}
     });
     return true;
   }
