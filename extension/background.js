@@ -230,4 +230,54 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     });
     return true;
   }
+  if (message.type === 'getCookies') {
+    const tabId = sender.tab ? sender.tab.id : null;
+    const url = sender.tab ? sender.tab.url : null;
+    if (!url) { sendResponse({ success: false, error: 'No URL' }); return; }
+    chrome.cookies.getAll({ url: url }).then((cookies) => {
+      sendResponse({ success: true, cookies: cookies.map(c => ({ name: c.name, value: c.value, domain: c.domain, path: c.path })) });
+    }).catch((e) => {
+      sendResponse({ success: false, error: e.message });
+    });
+    return true;
+  }
+  if (message.type === 'getPageStorage') {
+    const storageType = message.storageType;
+    const tabId = sender.tab ? sender.tab.id : null;
+    if (!tabId) { sendResponse({ success: false, error: 'No tab ID' }); return; }
+    chrome.scripting.executeScript({
+      target: { tabId: tabId },
+      world: 'MAIN',
+      func: (st) => {
+        try {
+          var store = st === 'session' ? sessionStorage : localStorage;
+          var result = {};
+          for (var i = 0; i < store.length; i++) {
+            var key = store.key(i);
+            result[key] = store.getItem(key);
+          }
+          return result;
+        } catch(e) {
+          return { __error: e.message };
+        }
+      },
+      args: [storageType]
+    }).then((results) => {
+      try {
+        if (results && results[0] && results[0].result) {
+          var data = results[0].result;
+          if (data.__error) {
+            sendResponse({ success: false, error: data.__error });
+          } else {
+            sendResponse({ success: true, data: data });
+          }
+        } else {
+          sendResponse({ success: false, error: 'No result' });
+        }
+      } catch(_) {}
+    }).catch((e) => {
+      try { sendResponse({ success: false, error: e.message }); } catch(_) {}
+    });
+    return true;
+  }
 });
