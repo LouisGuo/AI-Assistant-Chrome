@@ -119,7 +119,7 @@ chrome.webRequest.onErrorOccurred.addListener(
 
 chrome.webNavigation.onHistoryStateUpdated.addListener((details) => {
   if (details.frameId !== 0) return;
-  console.log('[AI Assistant] onHistoryStateUpdated:', details.tabId, details.url);
+  console.log('[Prompt Monkey] onHistoryStateUpdated:', details.tabId, details.url);
   try {
     chrome.tabs.sendMessage(details.tabId, {
       type: 'aiNetUrlChange',
@@ -130,7 +130,7 @@ chrome.webNavigation.onHistoryStateUpdated.addListener((details) => {
 
 chrome.webNavigation.onReferenceFragmentUpdated.addListener((details) => {
   if (details.frameId !== 0) return;
-  console.log('[AI Assistant] onReferenceFragmentUpdated:', details.tabId, details.url);
+  console.log('[Prompt Monkey] onReferenceFragmentUpdated:', details.tabId, details.url);
   try {
     chrome.tabs.sendMessage(details.tabId, {
       type: 'aiNetUrlChange',

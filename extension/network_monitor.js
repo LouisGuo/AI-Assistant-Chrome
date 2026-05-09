@@ -1,7 +1,7 @@
 (function() {
-  if (window.__aiNetMonitorActive) { console.log("[AI Assistant] Network monitor already active, skipping"); return; }
+  if (window.__aiNetMonitorActive) { console.log("[Prompt Monkey] Network monitor already active, skipping"); return; }
   window.__aiNetMonitorActive = true;
-  console.log("[AI Assistant] Network monitor injected and active");
+  console.log("[Prompt Monkey] Network monitor injected and active");
   var _classifyUrl = function(url, contentType) {
     if (url) {
       try {
@@ -32,7 +32,7 @@
       var payload = JSON.stringify(data);
       window.postMessage({ __aiNet: type, payload: payload }, "*");
     } catch(e) {
-      console.error("[AI Assistant] postMessage error:", e);
+      console.error("[Prompt Monkey] postMessage error:", e);
     }
   };
   var origFetch = window.fetch;
@@ -75,7 +75,7 @@
               Object.keys(fetchArgs[1].headers).forEach(function(k) { reqHeaders[k] = fetchArgs[1].headers[k]; });
             }
           } catch(hErr) {
-            console.error("[AI Assistant] Fetch headers error:", hErr);
+            console.error("[Prompt Monkey] Fetch headers error:", hErr);
           }
         }
       }
@@ -86,9 +86,9 @@
         startTime: Date.now(), size: 0, duration: 0
       };
       _send("req", entry);
-      console.log("[AI Assistant] Fetch intercepted:", method, url);
+      console.log("[Prompt Monkey] Fetch intercepted:", method, url);
     } catch(e) {
-      console.error("[AI Assistant] Fetch monitor error:", e);
+      console.error("[Prompt Monkey] Fetch monitor error:", e);
     }
     var fetchStartTime = Date.now();
     return origFetch.apply(this, arguments).then(function(resp) {
@@ -108,7 +108,7 @@
           _send("res", { id: currentRid, status: resp.status, resHeaders: resHeaders, resBody: null, resourceType: _classifyUrl(url, resHeaders["content-type"]), pending: false, size: contentLength, duration: fetchDuration });
         });
       } catch(e2) {
-        console.error("[AI Assistant] Fetch response monitor error:", e2);
+        console.error("[Prompt Monkey] Fetch response monitor error:", e2);
       }
       return resp;
     }).catch(function(err) {
@@ -164,7 +164,7 @@
         this.__aiNetMeta.duration = 0;
         var metaCopy = JSON.parse(JSON.stringify(this.__aiNetMeta));
         _send("req", metaCopy);
-        console.log("[AI Assistant] XHR intercepted:", this.__aiNetMeta.method, this.__aiNetMeta.url);
+        console.log("[Prompt Monkey] XHR intercepted:", this.__aiNetMeta.method, this.__aiNetMeta.url);
         var xhr = this;
         var rid = this.__aiNetMeta.id;
         xhr.addEventListener("load", function() {
@@ -186,7 +186,7 @@
             var xhrDuration = xhr.__aiNetMeta ? Date.now() - xhr.__aiNetMeta.startTime : 0;
             _send("res", { id: rid, status: xhr.status, resHeaders: resHeaders, resBody: resBody, resourceType: _classifyUrl(xhr.__aiNetMeta ? xhr.__aiNetMeta.url : "", ct), pending: false, size: responseSize, duration: xhrDuration });
           } catch(e) {
-            console.error("[AI Assistant] XHR load monitor error:", e);
+            console.error("[Prompt Monkey] XHR load monitor error:", e);
           }
         });
         xhr.addEventListener("error", function() {
@@ -194,11 +194,11 @@
         });
       }
     } catch(e) {
-      console.error("[AI Assistant] XHR send monitor error:", e);
+      console.error("[Prompt Monkey] XHR send monitor error:", e);
     }
     return origSend.apply(this, arguments);
   };
-  console.log("[AI Assistant] Network monitor: fetch and XHR patched successfully");
+  console.log("[Prompt Monkey] Network monitor: fetch and XHR patched successfully");
   if (typeof PerformanceObserver !== "undefined") {
     try {
       var perfObs = new PerformanceObserver(function(list) {
@@ -217,9 +217,9 @@
         }
       });
       perfObs.observe({ type: "resource", buffered: true });
-      console.log("[AI Assistant] PerformanceObserver for resource timing active");
+      console.log("[Prompt Monkey] PerformanceObserver for resource timing active");
     } catch(e) {
-      console.error("[AI Assistant] PerformanceObserver error:", e);
+      console.error("[Prompt Monkey] PerformanceObserver error:", e);
     }
   }
 })();

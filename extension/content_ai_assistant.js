@@ -688,7 +688,7 @@ const refMarkers = new Map();
         </style>
 
         <div id="ai-panel">
-            <div id="ai-header" style="display:flex;justify-content:space-between;align-items:center;"><span>AI Assistant</span><span id="ai-close-btn" style="cursor:pointer;font-size:18px;opacity:0.7;">✕</span></div>
+            <div id="ai-header" style="display:flex;justify-content:space-between;align-items:center;"><span>Prompt Monkey</span><span id="ai-close-btn" style="cursor:pointer;font-size:18px;opacity:0.7;">✕</span></div>
             <div id="ai-content">
                 <div id="ai-history-container" style="display:none;margin-bottom:8px;">
                     <div id="ai-history-tabs" style="display:flex;gap:0;background:#fafafa;border-bottom:1px solid #e8e8e8;overflow-x:auto;"></div>
@@ -1127,9 +1127,9 @@ generateBtn.addEventListener('click', async () => {
         const hasExistingScript = existingScript && existingScript.length > 0;
         const isReusingSession = hasExistingScript && currentSessionId;
 
-        console.log('[AI Assistant] 开始生成脚本，类型:', itemType);
-        console.log('[AI Assistant] 文本:', prompt);
-        console.log('[AI Assistant] 引用:', currentRefsText);
+        console.log('[Prompt Monkey] 开始生成脚本，类型:', itemType);
+        console.log('[Prompt Monkey] 文本:', prompt);
+        console.log('[Prompt Monkey] 引用:', currentRefsText);
 
         isGenerating = true;
         generateBtn.disabled = true;
@@ -1250,18 +1250,18 @@ ${contextInfo}${existingScriptContext}`;
         clearCurrentInputAndRefs();
 
         try {
-            console.log('[AI Assistant] 调用 API...');
+            console.log('[Prompt Monkey] 调用 API...');
             const result = await callOpenCodeAPI(systemPrompt, userMessage, output, isReusingSession ? currentSessionId : null);
             currentGeneratedScript = result.content;
             currentSessionId = result.sessionId;
-            console.log('[AI Assistant] API返回sessionId:', result.sessionId);
-            console.log('[AI Assistant] API 调用成功，生成内容:', currentGeneratedScript);
-            console.log('[AI Assistant] Session ID:', currentSessionId);
+            console.log('[Prompt Monkey] API返回sessionId:', result.sessionId);
+            console.log('[Prompt Monkey] API 调用成功，生成内容:', currentGeneratedScript);
+            console.log('[Prompt Monkey] Session ID:', currentSessionId);
             runBtn.style.visibility = 'visible';
             saveToServerBtn.style.visibility = 'visible';
             
             const extractedScript = extractScriptFromContent(currentGeneratedScript);
-            console.log('[AI Assistant] 提取的脚本:', extractedScript ? extractedScript.substring(0, 200) : 'null');
+            console.log('[Prompt Monkey] 提取的脚本:', extractedScript ? extractedScript.substring(0, 200) : 'null');
             if (extractedScript) {
                 showScriptFile(extractedScript);
             }
@@ -1275,7 +1275,7 @@ ${contextInfo}${existingScriptContext}`;
             generateBtn.textContent = '调整一下';
             updateHistoryStatus(currentHistoryIndex, 'success');
         } catch (error) {
-            console.error('[AI Assistant] API 调用失败:', error);
+            console.error('[Prompt Monkey] API 调用失败:', error);
             output.innerHTML = '<pre style="color: red;">生成失败: ' + error.message + '</pre>';
             updateHistoryStatus(currentHistoryIndex, 'error');
         } finally {
@@ -1357,7 +1357,7 @@ ${contextInfo}${existingScriptContext}`;
 
         const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
         if (!isChromeExtension) {
-            alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 AI Assistant 扩展插件后再使用此功能。');
+            alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
             return;
         }
 
@@ -1381,7 +1381,7 @@ ${contextInfo}${existingScriptContext}`;
     saveToServerBtn.addEventListener('click', async () => {
         const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
         if (!isChromeExtension) {
-            alert('保存脚本功能需要在 Chrome 扩展中使用，请先下载安装 AI Assistant 扩展插件后再使用此功能。');
+            alert('保存脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
             return;
         }
 
@@ -1504,7 +1504,7 @@ ${contextInfo}${existingScriptContext}`;
             updateHistoryStatus(currentHistoryIndex, 'success');
             showNotification('脚本功能已总结，请输入调整内容');
         } catch (error) {
-            console.error('[AI Assistant] 总结脚本失败:', error);
+            console.error('[Prompt Monkey] 总结脚本失败:', error);
             output.innerHTML = '<pre style="color: red;">总结失败: ' + error.message + '</pre>';
             updateHistoryStatus(currentHistoryIndex, 'error');
         } finally {
@@ -1672,7 +1672,7 @@ ${contextInfo}${existingScriptContext}`;
                           } else if (action === 'run') {
                               const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
                               if (!isChromeExtension) {
-                                  alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 AI Assistant 扩展插件后再使用此功能。');
+                                  alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
                                   return;
                               }
                               let codeToRun = content;
@@ -2283,7 +2283,7 @@ stop: function() {
             refBtn.onclick = () => {
                 const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
                 if (!isChromeExtension) {
-                    alert('引用功能需要在 Chrome 扩展中使用，请先下载安装 AI Assistant 扩展插件后再使用此功能。');
+                    alert('引用功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
                     return;
                 }
                 const textContent = currentEl.textContent || currentEl.innerText || '';
@@ -2489,7 +2489,7 @@ stop: function() {
             try {
                 detail = e.data.payload ? JSON.parse(e.data.payload) : null;
             } catch (err) {
-                console.error('[AI Assistant] Failed to parse network monitor data:', err);
+                console.error('[Prompt Monkey] Failed to parse network monitor data:', err);
                 return;
             }
             if (!detail) return;
@@ -2550,11 +2550,11 @@ stop: function() {
 
         setTimeout(flushOrphanPerfEntries, 2000);
 
-        console.log('[AI Assistant] Starting network monitoring...');
+        console.log('[Prompt Monkey] Starting network monitoring...');
         try {
             chrome.runtime.sendMessage({ type: 'injectNetworkMonitor' });
         } catch (e) {
-            console.error('[AI Assistant] Failed to send inject message:', e);
+            console.error('[Prompt Monkey] Failed to send inject message:', e);
         }
 
         networkMonitorCleanup = () => {
@@ -3176,7 +3176,7 @@ stop: function() {
                         'Authorization': authHeader, 
                         'ngrok-skip-browser-warning': 'true' 
                     },
-                    body: JSON.stringify({ title: 'AI Assistant Session' })
+                    body: JSON.stringify({ title: 'Prompt Monkey Session' })
                 });
                 const sessionData = await sessionResp.json();
                 if (!sessionData || !sessionData.id) {
