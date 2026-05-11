@@ -1717,12 +1717,6 @@ ${contextInfo}${existingScriptContext}`;
         const script = getCurrentScript();
         if (!script) return;
 
-        const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
-        if (!isChromeExtension) {
-            alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
-            return;
-        }
-
         let codeToRun = script;
         if (script.includes('// ==UserScript==')) {
             const match = script.match(/\/\/\s*==\/UserScript==\s*\n([\s\S]*)/);
@@ -1735,18 +1729,19 @@ ${contextInfo}${existingScriptContext}`;
             await executeInMainWorld(codeToRun);
             showNotification('脚本已在当前页面运行');
         } catch (e) {
-            alert('脚本运行出错: ' + e.message);
+            const errMsg = e.message || '';
+            if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
+                alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
+            } else if (errMsg.includes('Extension context invalidated') || errMsg.includes('context invalidated') || !chrome.runtime.id) {
+                alert('扩展上下文已失效，请刷新页面后重试。');
+            } else {
+                alert('脚本运行出错: ' + errMsg);
+            }
             console.error(e);
         }
     });
 
     saveToServerBtn.addEventListener('click', async () => {
-        const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
-        if (!isChromeExtension) {
-            alert('保存脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
-            return;
-        }
-
         const script = getCurrentScript();
         if (!script) {
             alert('没有可保存的脚本');
@@ -1754,6 +1749,15 @@ ${contextInfo}${existingScriptContext}`;
         }
         if (!currentSessionId) {
             alert('没有可用的会话，请先生成脚本');
+            return;
+        }
+
+        if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
+            alert('保存脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
+            return;
+        }
+        if (!chrome.runtime.id) {
+            alert('扩展上下文已失效，请刷新页面后重试。');
             return;
         }
 
@@ -2031,20 +2035,27 @@ ${contextInfo}${existingScriptContext}`;
                               const scriptName = fileName.replace('.user.js', '');
                               await handleModifyScript(content, scriptName);
                               scriptLibraryDiv.classList.remove('show');
-                          } else if (action === 'run') {
-                              const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
-                              if (!isChromeExtension) {
-                                  alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
-                                  return;
+} else if (action === 'run') {
+                               let codeToRun = content;
+                              if (content.includes('// ==UserScript==')) {
+                                  const match = content.match(/\/\/\s*==\/UserScript==\s*\n([\s\S]*)/);
+                                  if (match) codeToRun = match[1];
                               }
-                              let codeToRun = content;
-                             if (content.includes('// ==UserScript==')) {
-                                 const match = content.match(/\/\/\s*==\/UserScript==\s*\n([\s\S]*)/);
-                                 if (match) codeToRun = match[1];
-                             }
-                             await executeInMainWorld(codeToRun);
-                             showNotification('脚本已在当前页面运行');
-                         }
+                              try {
+                                  await executeInMainWorld(codeToRun);
+                                  showNotification('脚本已在当前页面运行');
+                              } catch (e) {
+                                  const errMsg = e.message || '';
+                                  if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
+                                      alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
+                                  } else if (errMsg.includes('Extension context invalidated') || errMsg.includes('context invalidated') || !chrome.runtime.id) {
+                                      alert('扩展上下文已失效，请刷新页面后重试。');
+                                  } else {
+                                      alert('脚本运行出错: ' + errMsg);
+                                  }
+                                  console.error(e);
+                              }
+                          }
                      } catch (err) {
                          alert('操作失败: ' + err.message);
                          console.error(err);
@@ -2643,9 +2654,12 @@ stop: function() {
             };
             
             refBtn.onclick = () => {
-                const isChromeExtension = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.id;
-                if (!isChromeExtension) {
+                if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
                     alert('引用功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。');
+                    return;
+                }
+                if (!chrome.runtime.id) {
+                    alert('扩展上下文已失效，请刷新页面后重试。');
                     return;
                 }
                 const textContent = currentEl.textContent || currentEl.innerText || '';
