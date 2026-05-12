@@ -1,0 +1,42 @@
+import React from 'react'
+import { escapeHtml } from '@/utils/escape'
+import type { HistoryItem, RefData } from '@/types/ref'
+
+interface HistoryTabsProps {
+  historyItems: HistoryItem[]
+  currentHistoryTabIndex: number
+  onTabChange: (index: number) => void
+  onRestoreRef?: (ref: RefData) => void
+}
+
+export default function HistoryTabs({ historyItems, currentHistoryTabIndex, onTabChange, onRestoreRef }: HistoryTabsProps) {
+  if (historyItems.length === 0) return null
+
+  return (
+    <div id="ai-history-container" style={{ display: 'block', marginBottom: '8px' }}>
+      <div id="ai-history-tabs" style={{ display: 'flex', gap: '0', background: '#fafafa', borderBottom: '1px solid #e8e8e8', overflowX: 'auto' }}>
+        {historyItems.map((item, idx) => (
+          <button key={idx} className={`ai-history-tab ${idx === currentHistoryTabIndex ? 'active' : ''}`}
+            onClick={() => onTabChange(idx)}>
+            <span className={`ai-history-status-dot ${item.status}`} />
+            <span>{idx === 0 ? '需求' : `调整${idx}`}</span>
+          </button>
+        ))}
+      </div>
+      {historyItems[currentHistoryTabIndex] && (
+        <div style={{ padding: '4px 8px', background: '#fafafa', border: '1px solid #e8e8e8', borderTop: 'none', height: '24px', overflowX: 'auto', overflowY: 'hidden', display: 'flex', alignItems: 'center' }}>
+          {historyItems[currentHistoryTabIndex].text && (
+            <div className="ai-history-text">{escapeHtml(historyItems[currentHistoryTabIndex].text)}</div>
+          )}
+          {historyItems[currentHistoryTabIndex].refsData.map((ref, refIdx) => (
+            <span key={refIdx} className="ai-history-ref-tag" style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', padding: '1px 4px', background: '#e8f4fd', color: '#1976d2', borderRadius: '2px', fontSize: '10px', cursor: 'pointer' }}
+              onClick={() => { if (onRestoreRef && ref.fullData) onRestoreRef(ref) }}>
+              <span className="ai-history-ref-icon">📍</span>
+              <span>{escapeHtml(ref.desc)}</span>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}

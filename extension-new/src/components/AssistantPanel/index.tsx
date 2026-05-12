@@ -1,0 +1,285 @@
+import { useState, useRef, useCallback, useEffect } from 'react'
+import { useDraggable } from '@/hooks/useDraggable'
+import { useRefMarkers } from '@/hooks/useRefMarkers'
+import { useScriptActions } from '@/hooks/useScriptActions'
+import { useNetworkMonitor } from '@/hooks/useNetworkMonitor'
+import { useElementPicker } from '@/hooks/useElementPicker'
+import { fetchScriptList, fetchScriptContent } from '@/services/server-api'
+import { shouldRunScript } from '@/utils/match-pattern'
+import { escapeHtml } from '@/utils/escape'
+import { extractScriptName } from '@/utils/script-helpers'
+import { getElementMeta } from '@/utils/element-meta'
+import type { RefData, HistoryItem, ElementMeta } from '@/types/ref'
+import type { NetworkRequest } from '@/types/network'
+import type { StorageData } from '@/types/storage'
+import ElementDetailPanel from '@/components/ElementPicker/ElementPanel'
+import NetworkRequestsDialog from '@/components/NetworkMonitor/NetworkDialog'
+import HistoryTabs from '@/components/RefTag/HistoryTabs'
+import RefTagsContainer from '@/components/RefTag/RefTagsContainer'
+import ScriptLibrary from '@/components/ScriptLibrary'
+
+import '@/styles/panel.css'
+
+export default function AssistantPanel() {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const headerRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  useDraggable(panelRef, headerRef)
+
+  const [isPanelVisible, setIsPanelVisible] = useState(false)
+  const [inputValue, setInputValue] = useState('')
+  const [isGenerating, setIsGenerating] = useState(false)
+  const [isFirstGeneration, setIsFirstGeneration] = useState(true)
+  const [currentScript, setCurrentScript] = useState<string | null>(null)
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  const [historyItems, setHistoryItems] = useState<HistoryItem[]>([])
+  const [currentHistoryTabIndex, setCurrentHistoryTabIndex] = useState(0)
+  const [refs, setRefs] = useState<RefData[]>([])
+  const [scriptFileVisible, setScriptFileVisible] = useState(false)
+  const [outputText, setOutputText] = useState('')
+  const [outputVisible, setOutputVisible] = useState(false)
+  const [outputFullscreen, setOutputFullscreen] = useState(false)
+  const [viewDomBtnState, setViewDomBtnState] = useState(0)
+  const [collectedNetworkRequests, setCollectedNetworkRequests] = useState<NetworkRequest[]>([])
+  const [scriptLibraryVisible, setScriptLibraryVisible] = useState(false)
+  const [networkMonitorCleanup, setNetworkMonitorCleanup] = useState<(() => NetworkRequest[]) | null>(null)
+  const [notification, setNotification] = useState<string | null>(null)
+  const [storageData, setStorageData] = useState<StorageData>({ cookies: [], localStorage: [], sessionStorage: [] })
+  const [showNetworkDialog, setShowNetworkDialog] = useState(false)
+  const [scriptLibraryScripts, setScriptLibraryScripts] = useState<Array<{ name: string; path: string; content: string; isActive: boolean }>>([])
+  const [scriptLibraryLoading, setScriptLibraryLoading] = useState(false)
+  const [isModifyingScript, setIsModifyingScript] = useState(false)
+
+  const { refMarkersRef, createRefMarker, removeRefMarker } = useRefMarkers()
+  const { elementPickerActive, setElementPickerActive, highlightedElement, elementPanelEl, showElementPanel, setShowElementPanel } = useElementPicker(() => { setViewDomBtnState(0) })
+
+  useEffect(() => {
+    const listener = (message: { type: string }) => {
+      if (message.type === 'togglePanel') {
+        setIsPanelVisible(prev => !prev)
+      }
+    }
+    chrome.runtime.onMessage.addListener(listener)
+    return () => { chrome.runtime.onMessage.removeListener(listener) }
+  }, [])
+
+  const showNotificationMsg = useCallback((msg: string) => {
+    setNotification(msg)
+    setTimeout(() => setNotification(null), 3000)
+  }, [])
+
+  const addRef = useCallback((ref: RefData) => {
+    setRefs(prev => [...prev, ref])
+  }, [])
+
+  const removeRef = useCallback((refId: string) => {
+    removeRefMarker(refId)
+    setRefs(prev => prev.filter(r => r.refId !== refId))
+  }, [removeRefMarker])
+
+  const { startNetworkMonitoring, addNetworkRefToInput, loadStorageData } = useNetworkMonitor(
+    setCollectedNetworkRequests, setNetworkMonitorCleanup, addRef, storageData, showNotificationMsg
+  )
+
+  const { handleGenerate, handleRunScript, handleSaveToServer, handleDownloadScript, handleModifyScript } = useScriptActions({
+    inputValue, isFirstGeneration, refs, scriptFileVisible, currentScript, sessionId, historyItems, isModifyingScript,
+    setIsGenerating, setOutputVisible, setOutputText, setHistoryItems, setCurrentHistoryTabIndex,
+    setCurrentScript, setSessionId, setScriptFileVisible, setIsFirstGeneration, setInputValue, setRefs,
+    setIsModifyingScript, removeRefMarker, showNotificationMsg,
+  })
+
+  const addDomRef = useCallback((el: Element, tab: string, content: string, meta: ElementMeta) => {
+    const textContent = el.textContent || (el as HTMLElement).innerText || ''
+    const match = textContent.match(/\S+/)
+    const defaultDesc = match ? match[0] : ''
+    const desc = prompt('请输入引用描述：', defaultDesc)
+    if (!desc || !desc.trim()) return
+    const refId = 'ai_ref_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8)
+    el.setAttribute('data-ai-ref-id', refId)
+    createRefMarker(el, desc.trim(), refId)
+    addRef({ desc: desc.trim(), content, selector: meta.uniqueSelector || meta.simpleSelector, tab, meta, refId, fullData: { desc: desc.trim(), content, tab, selector: meta.uniqueSelector || meta.simpleSelector, meta } })
+  }, [createRefMarker, addRef])
+
+  const restoreRefToInput = useCallback((ref: RefData) => {
+    if (!ref.fullData) return
+    const fullData = ref.fullData
+    if (fullData.tab === 'network') {
+      const refId = 'ai_net_ref_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8)
+      addRef({ desc: fullData.desc || '网络请求', content: ref.content || '', selector: '', tab: 'network', meta: null, refId, fullData })
+      showNotificationMsg('已恢复网络请求引用: ' + (fullData.desc || '网络请求'))
+      return
+    }
+    const newRefId = 'ai_ref_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8)
+    if (fullData.selector) {
+      const element = document.querySelector(fullData.selector)
+      if (element) {
+        element.setAttribute('data-ai-ref-id', newRefId)
+        createRefMarker(element, fullData.desc, newRefId)
+      }
+    }
+    addRef({ desc: fullData.desc || '引用元素', content: fullData.content || '', selector: fullData.selector || '', tab: fullData.tab || 'outerHTML', meta: fullData.meta || null, refId: newRefId, fullData })
+    showNotificationMsg(`已恢复引用: ${fullData.desc}`)
+  }, [addRef, createRefMarker, showNotificationMsg])
+
+  const handleViewDomClick = useCallback((e: React.MouseEvent) => {
+    e.preventDefault(); e.stopPropagation()
+    const newState = (viewDomBtnState + 1) % 3
+    setViewDomBtnState(newState)
+    if (newState === 0) {
+      setElementPickerActive(false)
+      if (networkMonitorCleanup) {
+        const requests = networkMonitorCleanup()
+        setNetworkMonitorCleanup(null)
+        const completedRequests = requests.filter(r => !r.pending)
+        if (completedRequests.length > 0) {
+          loadStorageData().then(data => { setStorageData(data); setCollectedNetworkRequests(completedRequests); setShowNetworkDialog(true) })
+        } else {
+          showNotificationMsg('未捕获到网络请求，请确认操作触发了网络请求')
+        }
+      } else {
+        showNotificationMsg('未捕获到网络请求，请确认操作触发了网络请求')
+      }
+    } else if (newState === 1) {
+      if (networkMonitorCleanup) { networkMonitorCleanup(); setNetworkMonitorCleanup(null) }
+      setElementPickerActive(true)
+    } else if (newState === 2) {
+      setElementPickerActive(false)
+      setCollectedNetworkRequests([])
+      startNetworkMonitoring()
+    }
+  }, [viewDomBtnState, networkMonitorCleanup, showNotificationMsg, loadStorageData, startNetworkMonitoring, setNetworkMonitorCleanup, setElementPickerActive, setCollectedNetworkRequests])
+
+  const handleLoadScriptLibrary = useCallback(async () => {
+    setScriptLibraryLoading(true)
+    try {
+      const files = await fetchScriptList()
+      const currentUrl = window.location.href
+      const scriptData: Array<{ name: string; path: string; content: string; isActive: boolean }> = []
+      for (const file of files) {
+        try {
+          const content = await fetchScriptContent(file.path)
+          const isActive = shouldRunScript(content, currentUrl)
+          scriptData.push({ name: file.name, path: file.path, content, isActive })
+        } catch (_e) { /* skip */ }
+      }
+      scriptData.sort((a, b) => (a.isActive ? 0 : 1) - (b.isActive ? 0 : 1))
+      setScriptLibraryScripts(scriptData)
+    } catch (_e) { /* ignore */ }
+    setScriptLibraryLoading(false)
+  }, [])
+
+  const generateBtnText = isModifyingScript ? '总结中...' : isGenerating ? (isFirstGeneration ? '生成中...' : '调整中...') : (isFirstGeneration ? '一键生成' : '调整一下')
+  const inputPlaceholder = isFirstGeneration ? '描述你想要的功能，例如：帮我自动计算页面上的上次交易时间和挂牌时间差多久' : '输入调整内容进行调整，例如：请把显示的时间差改为小时格式'
+
+  const viewDomBtnSvgPath = viewDomBtnState === 2
+    ? 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z' + 'M8 8' : ''
+  const viewDomBtnStateLabel = viewDomBtnState === 1 ? '选择中' : viewDomBtnState === 2 ? '监听中' : ''
+
+  return (
+    <>
+      <div id="ai-assistant-container" ref={containerRef}>
+        <div id="ai-panel" ref={panelRef} className={isPanelVisible ? 'show' : ''}>
+          <div id="ai-header" ref={headerRef} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span>Prompt Monkey</span>
+            <span id="ai-close-btn" style={{ cursor: 'pointer', fontSize: '18px', opacity: 0.7 }} onClick={() => setIsPanelVisible(false)}>✕</span>
+          </div>
+          <div id="ai-content">
+            <HistoryTabs historyItems={historyItems} currentHistoryTabIndex={currentHistoryTabIndex} onTabChange={setCurrentHistoryTabIndex} onRestoreRef={restoreRefToInput} />
+            <textarea id="ai-input" ref={inputRef} placeholder={inputPlaceholder} value={inputValue} onChange={(e) => setInputValue(e.target.value)} className={isFirstGeneration ? '' : 'adjust-mode'} />
+            <RefTagsContainer refs={refs} onRemove={removeRef} />
+            <div id="ai-btn-group">
+              <button id="ai-view-dom-btn" title={viewDomBtnState === 1 ? '正在选择DOM元素 (再次点击切换到网络监听)' : viewDomBtnState === 2 ? '正在监听网络请求 (再次点击结束监听)' : '查看DOM元素'}
+                className={`${viewDomBtnState === 1 ? 'picking' : ''} ${viewDomBtnState === 2 ? 'monitoring' : ''}`}
+                onClick={handleViewDomClick}>
+                <svg viewBox="0 0 24 24" width="16" height="16">
+                  {viewDomBtnState === 2 ? (
+                    <><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z"/><circle fill="currentColor" cx="12" cy="8" r="1.5"/></>
+                  ) : (
+                    <path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+                  )}
+                </svg>
+                {viewDomBtnStateLabel && <span className="btn-state-label" style={{ position: 'absolute', bottom: '-16px', left: '50%', transform: 'translateX(-50%)', fontSize: '9px', whiteSpace: 'nowrap', color: '#666', pointerEvents: 'none' }}>{viewDomBtnStateLabel}</span>}
+              </button>
+              <button id="ai-generate-btn" disabled={isGenerating} onClick={handleGenerate}>{generateBtnText}</button>
+            </div>
+            {(outputVisible || outputText) && (
+              <div id="ai-output" className="show">
+                <textarea readOnly={isGenerating} value={outputText}
+                  onDoubleClick={(e) => { e.stopPropagation(); setOutputFullscreen(!outputFullscreen) }}
+                  style={outputFullscreen ? {
+                    position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 999999,
+                    background: '#fff', fontFamily: 'Monaco,Menlo,Consolas,monospace', fontSize: '14px', lineHeight: 1.6,
+                    resize: 'none', boxSizing: 'border-box', overflow: 'auto', whiteSpace: 'pre', wordWrap: 'normal', padding: '20px', border: 'none',
+                  } : {
+                    width: '100%', minHeight: '150px', maxHeight: '400px', border: 'none',
+                    background: isGenerating ? '#f5f5f5' : '#fff',
+                    fontFamily: 'Monaco,Menlo,Consolas,monospace', fontSize: '12px', lineHeight: 1.5,
+                    resize: 'vertical', boxSizing: 'border-box', overflow: 'auto', whiteSpace: 'pre', wordWrap: 'normal', margin: 0, padding: '12px', borderRadius: '8px',
+                  }} />
+              </div>
+            )}
+            {scriptFileVisible && currentScript && (
+              <div id="ai-script-file" style={{ display: 'block', marginTop: '8px', padding: '6px 8px', background: '#f8f9fa', border: '1px solid #e1e4e8', borderRadius: '6px' }}
+                data-script={currentScript}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                  <span id="ai-script-status-dot" style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: shouldRunScript(currentScript, window.location.href) ? '#4caf50' : '#ccc', flexShrink: 0 }}
+                    title={shouldRunScript(currentScript, window.location.href) ? '当前网站启用' : '当前网站未启用'} />
+                  <svg width="14" height="14" viewBox="0 0 14 14" style={{ flexShrink: 0 }}>
+                    <rect x="1" y="1" width="12" height="12" rx="2" fill="#f7df1e"/>
+                    <text x="7" y="10.5" textAnchor="middle" fontSize="8" fontWeight="700" fontFamily="monospace" fill="#000">JS</text>
+                  </svg>
+                  <span id="ai-script-name" style={{ fontSize: '12px', color: '#24292e', fontWeight: 500, cursor: 'pointer', flex: 1 }}
+                    onClick={handleDownloadScript}>{extractScriptName(currentScript)}</span>
+                </div>
+              </div>
+            )}
+            <div id="ai-action-row" style={{ marginTop: '10px', display: 'flex', gap: '8px' }}>
+              <button className="ai-action-btn" id="run-script-btn" style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 1, background: '#ff9800', color: 'white' }}
+                onClick={() => handleRunScript()}>运行脚本</button>
+              <button className="ai-action-btn" id="save-to-server-btn" style={{ visibility: (currentScript && sessionId) ? 'visible' : 'hidden', flex: 0.5, background: '#4caf50', color: 'white' }}
+                onClick={handleSaveToServer}>保存脚本</button>
+              <button className="ai-action-btn" id="view-library-btn" style={{ flex: 0.5 }}
+                onClick={() => { setScriptLibraryVisible(!scriptLibraryVisible); if (!scriptLibraryVisible) handleLoadScriptLibrary() }}>
+                {scriptLibraryVisible ? '关闭脚本库' : '查看脚本库'}
+              </button>
+            </div>
+            {scriptLibraryVisible && (
+              <ScriptLibrary
+                scripts={scriptLibraryScripts}
+                loading={scriptLibraryLoading}
+                onRun={(content) => handleRunScript(content)}
+                onModify={(content, name) => { handleModifyScript(content, name); setScriptLibraryVisible(false) }}
+                isGenerating={isGenerating}
+                hasExisting={!!(currentScript || historyItems.length > 0)}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {showElementPanel && elementPanelEl && (
+        <ElementDetailPanel
+          element={elementPanelEl}
+          onClose={() => { setShowElementPanel(false); if (!elementPanelEl.hasAttribute('data-ai-ref-id')) { (elementPanelEl as HTMLElement).style.outline = '' } }}
+          onRef={addDomRef}
+        />
+      )}
+
+      {showNetworkDialog && (
+        <NetworkRequestsDialog
+          requests={collectedNetworkRequests}
+          storageData={storageData}
+          onClose={() => setShowNetworkDialog(false)}
+          onRef={addNetworkRefToInput}
+        />
+      )}
+
+      {notification && (
+        <div style={{ position: 'fixed', top: '80px', right: '20px', background: '#4CAF50', color: 'white', padding: '12px 20px', borderRadius: '8px', zIndex: 999999, boxShadow: '0 2px 10px rgba(0,0,0,0.2)', fontSize: '13px' }}>
+          {notification}
+        </div>
+      )}
+    </>
+  )
+}
