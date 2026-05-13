@@ -45,7 +45,7 @@ export default function ElementDetailPanel({ element, onClose, onRef }: ElementD
 
   const handleParent = () => {
     if (!currentEl.parentElement || currentEl.parentElement.tagName === 'HTML') return
-    if (!currentEl.hasAttribute('data-ai-ref-id')) { (currentEl as HTMLElement).style.outline = '' }
+    if (!currentEl.hasAttribute('data-ai-ref-id')) { (currentEl as HTMLElement).style.outline = ''; (currentEl as HTMLElement).style.outlineOffset = '' }
     const parent = currentEl.parentElement
     setCurrentEl(parent)
     if (!parent.hasAttribute('data-ai-ref-id')) { (parent as HTMLElement).style.outline = '2px solid #667eea'; (parent as HTMLElement).style.outlineOffset = '-2px' }
@@ -94,6 +94,15 @@ export default function ElementDetailPanel({ element, onClose, onRef }: ElementD
       currentEl.removeAttribute('data-ai-screenshot-id')
     }
   }
+
+  useEffect(() => {
+    return () => {
+      if (!currentEl.hasAttribute('data-ai-ref-id')) {
+        ;(currentEl as HTMLElement).style.outline = ''
+        ;(currentEl as HTMLElement).style.outlineOffset = ''
+      }
+    }
+  }, [currentEl])
 
   useEffect(() => {
     if (activeTab === 'screenshot' && !screenshotGenerated) generateScreenshot()

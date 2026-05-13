@@ -25,6 +25,7 @@ export default function AssistantPanel() {
   const panelRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
+  const outputRef = useRef<HTMLTextAreaElement>(null)
   useDraggable(panelRef, headerRef)
 
   const [isPanelVisible, setIsPanelVisible] = useState(false)
@@ -40,6 +41,7 @@ export default function AssistantPanel() {
   const [outputText, setOutputText] = useState('')
   const [outputVisible, setOutputVisible] = useState(false)
   const [outputFullscreen, setOutputFullscreen] = useState(false)
+  const [outputError, setOutputError] = useState(false)
   const [viewDomBtnState, setViewDomBtnState] = useState(0)
   const [collectedNetworkRequests, setCollectedNetworkRequests] = useState<NetworkRequest[]>([])
   const [scriptLibraryVisible, setScriptLibraryVisible] = useState(false)
@@ -50,6 +52,12 @@ export default function AssistantPanel() {
   const [scriptLibraryScripts, setScriptLibraryScripts] = useState<Array<{ name: string; path: string; content: string; isActive: boolean }>>([])
   const [scriptLibraryLoading, setScriptLibraryLoading] = useState(false)
   const [isModifyingScript, setIsModifyingScript] = useState(false)
+
+  useEffect(() => {
+    if (outputRef.current) {
+      outputRef.current.scrollTop = outputRef.current.scrollHeight
+    }
+  }, [outputText])
 
   const { refMarkersRef, createRefMarker, removeRefMarker } = useRefMarkers()
   const { elementPickerActive, setElementPickerActive, highlightedElement, elementPanelEl, showElementPanel, setShowElementPanel } = useElementPicker(() => { setViewDomBtnState(0) })
@@ -84,7 +92,7 @@ export default function AssistantPanel() {
 
   const { handleGenerate, handleRunScript, handleSaveToServer, handleDownloadScript, handleModifyScript } = useScriptActions({
     inputValue, isFirstGeneration, refs, scriptFileVisible, currentScript, sessionId, historyItems, isModifyingScript,
-    setIsGenerating, setOutputVisible, setOutputText, setHistoryItems, setCurrentHistoryTabIndex,
+    setIsGenerating, setOutputVisible, setOutputText, setOutputError, setHistoryItems, setCurrentHistoryTabIndex,
     setCurrentScript, setSessionId, setScriptFileVisible, setIsFirstGeneration, setInputValue, setRefs,
     setIsModifyingScript, removeRefMarker, showNotificationMsg,
   })
@@ -205,18 +213,22 @@ export default function AssistantPanel() {
             </div>
             {(outputVisible || outputText) && (
               <div id="ai-output" className="show">
-                <textarea readOnly={isGenerating} value={outputText}
-                  onDoubleClick={(e) => { e.stopPropagation(); setOutputFullscreen(!outputFullscreen) }}
-                  style={outputFullscreen ? {
-                    position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 999999,
-                    background: '#fff', fontFamily: 'Monaco,Menlo,Consolas,monospace', fontSize: '14px', lineHeight: 1.6,
-                    resize: 'none', boxSizing: 'border-box', overflow: 'auto', whiteSpace: 'pre', wordWrap: 'normal', padding: '20px', border: 'none',
-                  } : {
-                    width: '100%', minHeight: '150px', maxHeight: '400px', border: 'none',
-                    background: isGenerating ? '#f5f5f5' : '#fff',
-                    fontFamily: 'Monaco,Menlo,Consolas,monospace', fontSize: '12px', lineHeight: 1.5,
-                    resize: 'vertical', boxSizing: 'border-box', overflow: 'auto', whiteSpace: 'pre', wordWrap: 'normal', margin: 0, padding: '12px', borderRadius: '8px',
-                  }} />
+                {outputError ? (
+                  <pre style={{ color: 'red', margin: 0, whiteSpace: 'pre', wordWrap: 'normal', fontFamily: 'Monaco,Menlo,Consolas,monospace', fontSize: '13px' }}>{outputText}</pre>
+                ) : (
+                  <textarea readOnly={isGenerating} value={outputText} ref={outputRef}
+                    onDoubleClick={(e) => { e.stopPropagation(); setOutputFullscreen(!outputFullscreen) }}
+                    style={outputFullscreen ? {
+                      position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', zIndex: 999999,
+                      background: '#fff', fontFamily: 'Monaco,Menlo,Consolas,monospace', fontSize: '14px', lineHeight: 1.6,
+                      resize: 'none', boxSizing: 'border-box', overflow: 'auto', whiteSpace: 'pre', wordWrap: 'normal', padding: '20px', border: 'none',
+                    } : {
+                      width: '100%', minHeight: '150px', maxHeight: '400px', border: 'none',
+                      background: isGenerating ? '#f5f5f5' : '#fff',
+                      fontFamily: 'Monaco,Menlo,Consolas,monospace', fontSize: '12px', lineHeight: 1.5,
+                      resize: 'vertical', boxSizing: 'border-box', overflow: 'auto', whiteSpace: 'pre', wordWrap: 'normal', margin: 0, padding: '12px', borderRadius: '8px',
+                    }} />
+                )}
               </div>
             )}
             {scriptFileVisible && currentScript && (
@@ -237,7 +249,7 @@ export default function AssistantPanel() {
             <div id="ai-action-row" style={{ marginTop: '10px', display: 'flex', gap: '8px' }}>
               <button className="ai-action-btn" id="run-script-btn" style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 1, background: '#ff9800', color: 'white' }}
                 onClick={() => handleRunScript()}>运行脚本</button>
-              <button className="ai-action-btn" id="save-to-server-btn" style={{ visibility: (currentScript && sessionId) ? 'visible' : 'hidden', flex: 0.5, background: '#4caf50', color: 'white' }}
+              <button className="ai-action-btn" id="save-to-server-btn" style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 0.5, background: '#4caf50', color: 'white', opacity: (sessionId && !isModifyingScript) ? 1 : 0.5, pointerEvents: (sessionId && !isModifyingScript) ? 'auto' : 'none' }}
                 onClick={handleSaveToServer}>保存脚本</button>
               <button className="ai-action-btn" id="view-library-btn" style={{ flex: 0.5 }}
                 onClick={() => { setScriptLibraryVisible(!scriptLibraryVisible); if (!scriptLibraryVisible) handleLoadScriptLibrary() }}>
@@ -261,7 +273,7 @@ export default function AssistantPanel() {
       {showElementPanel && elementPanelEl && (
         <ElementDetailPanel
           element={elementPanelEl}
-          onClose={() => { setShowElementPanel(false); if (!elementPanelEl.hasAttribute('data-ai-ref-id')) { (elementPanelEl as HTMLElement).style.outline = '' } }}
+          onClose={() => { setShowElementPanel(false); if (!elementPanelEl.hasAttribute('data-ai-ref-id')) { (elementPanelEl as HTMLElement).style.outline = ''; (elementPanelEl as HTMLElement).style.outlineOffset = '' } }}
           onRef={addDomRef}
         />
       )}

@@ -34,6 +34,7 @@ interface UseScriptActionsParams {
   setIsGenerating: (v: boolean) => void
   setOutputVisible: (v: boolean) => void
   setOutputText: (v: string) => void
+  setOutputError: (v: boolean) => void
   setHistoryItems: (v: HistoryItem[]) => void
   setCurrentHistoryTabIndex: (v: number) => void
   setCurrentScript: (v: string | null) => void
@@ -49,7 +50,7 @@ interface UseScriptActionsParams {
 
 export function useScriptActions({
   inputValue, isFirstGeneration, refs, scriptFileVisible, currentScript, sessionId, historyItems, isModifyingScript,
-  setIsGenerating, setOutputVisible, setOutputText, setHistoryItems, setCurrentHistoryTabIndex,
+  setIsGenerating, setOutputVisible, setOutputText, setOutputError, setHistoryItems, setCurrentHistoryTabIndex,
   setCurrentScript, setSessionId, setScriptFileVisible, setIsFirstGeneration, setInputValue, setRefs,
   setIsModifyingScript, removeRefMarker, showNotificationMsg,
 }: UseScriptActionsParams) {
@@ -68,6 +69,7 @@ export function useScriptActions({
 
     setIsGenerating(true)
     setOutputVisible(true)
+    setOutputError(false)
     setOutputText('正在连接AI模型...')
 
     const newHistoryItems = [...historyItems, { type: itemType, text: itemText, refsData: currentRefsData, status: 'loading' as const }]
@@ -141,6 +143,7 @@ export function useScriptActions({
       setHistoryItems(updatedItems)
     } catch (error: any) {
       console.error('[Prompt Monkey] API 调用失败:', error)
+      setOutputError(true)
       setOutputText('生成失败: ' + error.message)
       const updatedItems = [...newHistoryItems]
       updatedItems[currentHistoryIndex] = { ...updatedItems[currentHistoryIndex], status: 'error' }
@@ -219,7 +222,7 @@ export function useScriptActions({
     setCurrentScript(scriptContent)
     setScriptFileVisible(true)
     setIsModifyingScript(true)
-    setIsGenerating(true); setOutputVisible(true); setOutputText('正在连接AI模型总结脚本功能...')
+    setIsGenerating(true); setOutputVisible(true); setOutputError(false); setOutputText('正在连接AI模型总结脚本功能...')
     const newHistoryItems = [{ type: '需求' as const, text: scriptName, refsData: [] as RefData[], status: 'loading' as const }]
     setHistoryItems(newHistoryItems)
     const idx = 0
@@ -230,6 +233,7 @@ export function useScriptActions({
       setHistoryItems(updated)
       showNotificationMsg('脚本功能已总结，请输入调整内容')
     } catch (error: any) {
+      setOutputError(true)
       setOutputText('总结失败: ' + error.message)
       const updated = [...newHistoryItems]; updated[idx] = { ...updated[idx], status: 'error' }
       setHistoryItems(updated)

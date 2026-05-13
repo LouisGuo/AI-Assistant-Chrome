@@ -36,6 +36,7 @@ export function useElementPicker(onStop?: () => void) {
       setShowElementPanel(true)
       if (currentHighlightedRef.current && !currentHighlightedRef.current.hasAttribute('data-ai-ref-id')) {
         (currentHighlightedRef.current as HTMLElement).style.outline = ''
+        ;(currentHighlightedRef.current as HTMLElement).style.outlineOffset = ''
       }
       onStopRef.current?.()
     }
@@ -46,16 +47,18 @@ export function useElementPicker(onStop?: () => void) {
       e.stopPropagation()
       const el = document.elementFromPoint(e.clientX, e.clientY) as Element
       if (!el || el.id === 'ai-element-picker-overlay' || el.id === 'ai-element-picker-tooltip' || isInAssistant) {
-        if (currentHighlightedRef.current && !currentHighlightedRef.current.hasAttribute('data-ai-ref-id')) {
-          (currentHighlightedRef.current as HTMLElement).style.outline = ''
-        }
-        currentHighlightedRef.current = null
+if (currentHighlightedRef.current && !currentHighlightedRef.current.hasAttribute('data-ai-ref-id')) {
+        (currentHighlightedRef.current as HTMLElement).style.outline = ''
+        ;(currentHighlightedRef.current as HTMLElement).style.outlineOffset = ''
+      }
+      currentHighlightedRef.current = null
         setHighlightedElement(null)
         tooltip.style.display = 'none'
         return
       }
       if (currentHighlightedRef.current && currentHighlightedRef.current !== el && !currentHighlightedRef.current.hasAttribute('data-ai-ref-id')) {
         (currentHighlightedRef.current as HTMLElement).style.outline = ''
+        ;(currentHighlightedRef.current as HTMLElement).style.outlineOffset = ''
       }
       if (!el.hasAttribute('data-ai-ref-id')) {
         (el as HTMLElement).style.outline = '2px solid #667eea'
@@ -101,6 +104,7 @@ export function useElementPicker(onStop?: () => void) {
       document.body.style.cursor = ''
       if (currentHighlightedRef.current && !currentHighlightedRef.current.hasAttribute('data-ai-ref-id')) {
         (currentHighlightedRef.current as HTMLElement).style.outline = ''
+        ;(currentHighlightedRef.current as HTMLElement).style.outlineOffset = ''
       }
     }
   }, [elementPickerActive])
