@@ -13,6 +13,12 @@ export type BackgroundMessageName =
   | "getCookies"
   | "getPageStorage"
 
+// Background → Content Script messages
+
+export interface TogglePanelMessage {
+  type: "togglePanel"
+}
+
 export interface AiNetUrlChangeMessage {
   type: "aiNetUrlChange"
   url: string
@@ -24,4 +30,7 @@ export interface AiNetWebRequestMessage {
   data: any
 }
 
-export type ContentMessage = AiNetUrlChangeMessage | AiNetWebRequestMessage | { type: "togglePanel" }
+export type ContentMessage =
+  | TogglePanelMessage
+  | AiNetUrlChangeMessage
+  | AiNetWebRequestMessage

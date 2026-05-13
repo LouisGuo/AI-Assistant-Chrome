@@ -1,8 +1,10 @@
 import { useCallback, useRef } from 'react'
 import { sendGetCookies, sendGetPageStorage, sendInjectNetworkMonitor, sendRemoveNetworkMonitor } from '@/services/message'
+import { useMessageListener } from '@/services/message-hooks'
 import type { NetworkRequest } from '@/types/network'
 import type { StorageData } from '@/types/storage'
 import type { RefData } from '@/types/ref'
+import type { AiNetWebRequestMessage } from '@/types/message'
 
 export function useNetworkMonitor(
   setCollectedNetworkRequests: (v: NetworkRequest[]) => void,
@@ -14,6 +16,51 @@ export function useNetworkMonitor(
   const collectedRequestsRef = useRef<NetworkRequest[]>([])
   const requestIdMapRef = useRef<Map<string, number>>(new Map())
   const perfDataMapRef = useRef<Map<string, { size: number; duration: number; resourceType: string }>>(new Map())
+  const monitorStartTimeRef = useRef(0)
+
+  const matchRequestByUrl = useCallback((requests: NetworkRequest[], url: string) => {
+    for (let i = requests.length - 1; i >= 0; i--) { if (requests[i].url === url) return i }
+    return -1
+  }, [])
+
+  const applyPerfData = useCallback((
+    requests: NetworkRequest[],
+    perfDataMap: Map<string, { size: number; duration: number; resourceType: string }>,
+    url: string,
+    size: number,
+    duration: number,
+    resourceType: string
+  ) => {
+    const idx = matchRequestByUrl(requests, url)
+    if (idx >= 0) {
+      if (size > 0 && (!requests[idx].size || requests[idx].size === 0)) requests[idx].size = size
+      if (duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) requests[idx].duration = duration
+    } else {
+      const existing = perfDataMap.get(url)
+      if (!existing || size > existing.size) perfDataMap.set(url, { size, duration, resourceType: resourceType || 'Other' })
+    }
+  }, [matchRequestByUrl])
+
+  useMessageListener<AiNetWebRequestMessage>('aiNetWebRequest', (message) => {
+    const startTime = monitorStartTimeRef.current
+    if (!startTime) return
+    const data = message.data; const phase = message.phase
+    const requests = collectedRequestsRef.current
+    const requestIdMap = requestIdMapRef.current
+    const perfDataMap = perfDataMapRef.current
+
+    if (phase === 'req') {
+      if (data.timestamp && data.timestamp < startTime) return
+      const existingIdx = matchRequestByUrl(requests, data.url)
+      if (existingIdx >= 0) { requestIdMap.set(data.id, existingIdx); return }
+      const pendingPerf = perfDataMap.get(data.url)
+      if (pendingPerf) { if (pendingPerf.size > 0) data.size = pendingPerf.size; if (pendingPerf.duration > 0) data.duration = pendingPerf.duration; perfDataMap.delete(data.url) }
+      requestIdMap.set(data.id, requests.length); requests.push(data)
+    } else if (phase === 'res') {
+      const idx = requestIdMap.get(data.id)
+      if (idx !== undefined && requests[idx]) { if (data.size > 0 && (!requests[idx].size || requests[idx].size === 0)) requests[idx].size = data.size; if (data.duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) requests[idx].duration = data.duration; Object.assign(requests[idx], data) }
+    }
+  })
 
   const startNetworkMonitoring = useCallback(() => {
     const requestIdMap = new Map<string, number>()
@@ -21,21 +68,10 @@ export function useNetworkMonitor(
     const perfDataMap = new Map<string, { size: number; duration: number; resourceType: string }>()
     const monitorStartTime = Date.now()
 
-    function matchRequestByUrl(url: string) {
-      for (let i = requests.length - 1; i >= 0; i--) { if (requests[i].url === url) return i }
-      return -1
-    }
-
-    function applyPerfData(url: string, size: number, duration: number, resourceType: string) {
-      const idx = matchRequestByUrl(url)
-      if (idx >= 0) {
-        if (size > 0 && (!requests[idx].size || requests[idx].size === 0)) requests[idx].size = size
-        if (duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) requests[idx].duration = duration
-      } else {
-        const existing = perfDataMap.get(url)
-        if (!existing || size > existing.size) perfDataMap.set(url, { size, duration, resourceType: resourceType || 'Other' })
-      }
-    }
+    monitorStartTimeRef.current = monitorStartTime
+    collectedRequestsRef.current = requests
+    requestIdMapRef.current = requestIdMap
+    perfDataMapRef.current = perfDataMap
 
     const onMessage = (e: MessageEvent) => {
       if (!e.data || !e.data.__aiNet) return
@@ -53,33 +89,16 @@ export function useNetworkMonitor(
         const idx = requestIdMap.get(detail.id)
         if (idx !== undefined && requests[idx]) { Object.assign(requests[idx], detail) }
       } else if (type === 'perf') {
-        applyPerfData(detail.url, detail.size, detail.duration, detail.resourceType)
-      }
-    }
-
-    const onChromeMessage = (message: any) => {
-      if (message.type !== 'aiNetWebRequest') return
-      const data = message.data; const phase = message.phase
-      if (phase === 'req') {
-        if (data.timestamp && data.timestamp < monitorStartTime) return
-        const existingIdx = matchRequestByUrl(data.url)
-        if (existingIdx >= 0) { requestIdMap.set(data.id, existingIdx); return }
-        const pendingPerf = perfDataMap.get(data.url)
-        if (pendingPerf) { if (pendingPerf.size > 0) data.size = pendingPerf.size; if (pendingPerf.duration > 0) data.duration = pendingPerf.duration; perfDataMap.delete(data.url) }
-        requestIdMap.set(data.id, requests.length); requests.push(data)
-      } else if (phase === 'res') {
-        const idx = requestIdMap.get(data.id)
-        if (idx !== undefined && requests[idx]) { if (data.size > 0 && (!requests[idx].size || requests[idx].size === 0)) requests[idx].size = data.size; if (data.duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) requests[idx].duration = data.duration; Object.assign(requests[idx], data) }
+        applyPerfData(requests, perfDataMap, detail.url, detail.size, detail.duration, detail.resourceType)
       }
     }
 
     window.addEventListener('message', onMessage)
-    chrome.runtime.onMessage.addListener(onChromeMessage)
     try { sendInjectNetworkMonitor() } catch (_e) { /* ignore */ }
 
     const perfTimer = setTimeout(() => {
       perfDataMap.forEach((perf, url) => {
-        const idx = matchRequestByUrl(url)
+        const idx = matchRequestByUrl(requests, url)
         if (idx >= 0) {
           if (perf.size > 0 && (!requests[idx].size || requests[idx].size === 0)) requests[idx].size = perf.size
           if (perf.duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) requests[idx].duration = perf.duration
@@ -91,9 +110,9 @@ export function useNetworkMonitor(
     }, 2000)
 
     const cleanup = (): NetworkRequest[] => {
+      monitorStartTimeRef.current = 0
       clearTimeout(perfTimer)
       window.removeEventListener('message', onMessage)
-      chrome.runtime.onMessage.removeListener(onChromeMessage)
       try { sendRemoveNetworkMonitor() } catch (_e) { /* ignore */ }
       requestIdMap.clear(); perfDataMap.clear()
       const result = [...requests]
@@ -102,10 +121,7 @@ export function useNetworkMonitor(
     }
 
     setNetworkMonitorCleanup(() => cleanup)
-    collectedRequestsRef.current = requests
-    requestIdMapRef.current = requestIdMap
-    perfDataMapRef.current = perfDataMap
-  }, [setCollectedNetworkRequests, setNetworkMonitorCleanup])
+  }, [setCollectedNetworkRequests, setNetworkMonitorCleanup, matchRequestByUrl, applyPerfData])
 
   const addNetworkRefToInput = useCallback((refName: string, selectedReqs: NetworkRequest[]) => {
     const networkContext = selectedReqs.map((req, idx) => {

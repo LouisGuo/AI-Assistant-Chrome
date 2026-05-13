@@ -1,7 +1,10 @@
+import { sendToTab } from '@/services/message'
+import type { TogglePanelMessage } from '@/types/message'
+
 export function initScriptExecutor() {
   chrome.action.onClicked.addListener((tab) => {
     if (tab.id) {
-      chrome.tabs.sendMessage(tab.id, { type: 'togglePanel' }).catch(() => {})
+      sendToTab<TogglePanelMessage>(tab.id, { type: 'togglePanel' })
     }
   })
 }

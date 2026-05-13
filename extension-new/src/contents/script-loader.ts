@@ -6,7 +6,8 @@ export const config: PlasmoCSConfig = {
 
 import { SERVER_CONFIG } from '@/constants/config'
 import { shouldRunScript } from '@/utils/match-pattern'
-import { sendExecuteInMainWorld, sendUpdateBadge } from '@/services/message'
+import { sendExecuteInMainWorld, sendUpdateBadge, onContentMessage } from '@/services/message'
+import type { AiNetUrlChangeMessage } from '@/types/message'
 
 function runScriptContent(script: { content: string }): Promise<void> {
   let codeToRun = script.content
@@ -174,10 +175,8 @@ async function onUrlChange(newUrl?: string) {
   }
 }
 
-chrome.runtime.onMessage.addListener((message) => {
-  if (message.type === 'aiNetUrlChange') {
-    onUrlChange(message.url)
-  }
+onContentMessage<AiNetUrlChangeMessage>('aiNetUrlChange', (message) => {
+  onUrlChange(message.url)
 })
 
 loadAndRunScripts()

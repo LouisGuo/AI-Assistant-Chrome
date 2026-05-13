@@ -1,4 +1,6 @@
 import { classifyResourceType } from '@/utils/resource-classify'
+import { sendToTab } from '@/services/message'
+import type { AiNetWebRequestMessage } from '@/types/message'
 
 const monitoredTabs = new Set<number>()
 
@@ -7,7 +9,7 @@ export function initNetworkListener() {
     (details) => {
       if (!monitoredTabs.has(details.tabId)) return
       if (details.type === 'xmlhttprequest' || details.type === 'fetch') return
-      chrome.tabs.sendMessage(details.tabId, {
+      sendToTab<AiNetWebRequestMessage>(details.tabId, {
         type: 'aiNetWebRequest',
         phase: 'req',
         data: {
@@ -26,7 +28,7 @@ export function initNetworkListener() {
           size: 0,
           duration: 0,
         },
-      }).catch(() => {})
+      })
     },
     { urls: ['<all_urls>'] }
   )
@@ -47,7 +49,7 @@ export function initNetworkListener() {
       } catch (_e) {
         // ignore
       }
-      chrome.tabs.sendMessage(details.tabId, {
+      sendToTab<AiNetWebRequestMessage>(details.tabId, {
         type: 'aiNetWebRequest',
         phase: 'res',
         data: {
@@ -59,7 +61,7 @@ export function initNetworkListener() {
           size: contentLength,
           duration: 0,
         },
-      }).catch(() => {})
+      })
     },
     { urls: ['<all_urls>'] },
     ['responseHeaders']
@@ -69,7 +71,7 @@ export function initNetworkListener() {
     (details) => {
       if (!monitoredTabs.has(details.tabId)) return
       if (details.type === 'xmlhttprequest' || details.type === 'fetch') return
-      chrome.tabs.sendMessage(details.tabId, {
+      sendToTab<AiNetWebRequestMessage>(details.tabId, {
         type: 'aiNetWebRequest',
         phase: 'res',
         data: {
@@ -82,7 +84,7 @@ export function initNetworkListener() {
           size: 0,
           duration: 0,
         },
-      }).catch(() => {})
+      })
     },
     { urls: ['<all_urls>'] }
   )

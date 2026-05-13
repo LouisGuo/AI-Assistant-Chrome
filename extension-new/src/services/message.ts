@@ -1,4 +1,3 @@
-import { useEffect, useRef } from "react"
 import { sendToBackground } from "@plasmohq/messaging"
 import type { RequestBody as UpdateBadgeReq, ResponseBody as UpdateBadgeRes } from "@/background/messages/updateBadge"
 import type { RequestBody as ExecuteReq, ResponseBody as ExecuteRes } from "@/background/messages/executeInMainWorld"
@@ -6,6 +5,9 @@ import type { RequestBody as InjectReq, ResponseBody as InjectRes } from "@/back
 import type { RequestBody as RemoveReq, ResponseBody as RemoveRes } from "@/background/messages/removeNetworkMonitor"
 import type { RequestBody as GetCookiesReq, ResponseBody as GetCookiesRes } from "@/background/messages/getCookies"
 import type { RequestBody as GetStorageReq, ResponseBody as GetStorageRes } from "@/background/messages/getPageStorage"
+import type { ContentMessage } from "@/types/message"
+
+// ── Content → Background (via Plasmo messaging) ──────────────────────
 
 export function sendExecuteInMainWorld(code: string): Promise<ExecuteRes> {
   return sendToBackground<ExecuteReq, ExecuteRes>({
@@ -48,22 +50,21 @@ export function sendGetPageStorage(
   })
 }
 
-export function useMessageListener<T = any>(
-  type: string,
-  handler: (message: T) => void
-) {
-  const handlerRef = useRef(handler)
-  handlerRef.current = handler
+// ── Background → Content (typed chrome.tabs.sendMessage wrapper) ─────
 
-  useEffect(() => {
-    const listener = (message: any) => {
-      if (message.type === type) {
-        handlerRef.current(message)
-      }
-    }
-    chrome.runtime.onMessage.addListener(listener)
-    return () => {
-      chrome.runtime.onMessage.removeListener(listener)
-    }
-  }, [type])
+export function sendToTab<T extends ContentMessage>(tabId: number, message: T): void {
+  chrome.tabs.sendMessage(tabId, message).catch(() => {})
+}
+
+// ── Content Script listener (non-React, for plain TS content scripts) ─
+
+export function onContentMessage<T extends ContentMessage>(
+  type: T["type"],
+  handler: (message: T) => void
+): () => void {
+  const listener = (message: any) => {
+    if (message.type === type) handler(message as T)
+  }
+  chrome.runtime.onMessage.addListener(listener)
+  return () => chrome.runtime.onMessage.removeListener(listener)
 }
