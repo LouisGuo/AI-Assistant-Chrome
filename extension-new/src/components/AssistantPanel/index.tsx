@@ -5,6 +5,7 @@ import { useScriptActions } from '@/hooks/useScriptActions'
 import { useNetworkMonitor } from '@/hooks/useNetworkMonitor'
 import { useElementPicker } from '@/hooks/useElementPicker'
 import { fetchScriptList, fetchScriptContent } from '@/services/server-api'
+import { useMessageListener } from '@/services/message'
 import { shouldRunScript } from '@/utils/match-pattern'
 import { escapeHtml } from '@/utils/escape'
 import { extractScriptName } from '@/utils/script-helpers'
@@ -62,15 +63,9 @@ export default function AssistantPanel() {
   const { refMarkersRef, createRefMarker, removeRefMarker } = useRefMarkers()
   const { elementPickerActive, setElementPickerActive, highlightedElement, elementPanelEl, showElementPanel, setShowElementPanel } = useElementPicker(() => { setViewDomBtnState(0) })
 
-  useEffect(() => {
-    const listener = (message: { type: string }) => {
-      if (message.type === 'togglePanel') {
-        setIsPanelVisible(prev => !prev)
-      }
-    }
-    chrome.runtime.onMessage.addListener(listener)
-    return () => { chrome.runtime.onMessage.removeListener(listener) }
-  }, [])
+  useMessageListener('togglePanel', useCallback(() => {
+    setIsPanelVisible(prev => !prev)
+  }, []))
 
   const showNotificationMsg = useCallback((msg: string) => {
     setNotification(msg)

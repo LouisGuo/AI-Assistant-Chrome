@@ -1,5 +1,10 @@
+import { useEffect, useRef } from 'react'
+import type { BackgroundMessage } from '@/types/message'
+
+type BackgroundMessageType = BackgroundMessage['type']
+
 export function sendMessage<T = any>(
-  type: string,
+  type: BackgroundMessageType,
   data?: Record<string, any>
 ): Promise<T> {
   return new Promise((resolve, reject) => {
@@ -17,7 +22,7 @@ export function sendMessage<T = any>(
   })
 }
 
-export function sendExecuteInMainWorld(code: string): Promise<{ success: boolean; error?: string }> {
+export function sendExecuteInMainWorld(code: string): Promise<void> {
   return sendMessage('executeInMainWorld', { code })
 }
 
@@ -45,4 +50,24 @@ export function sendGetPageStorage(
   storageType: 'local' | 'session'
 ): Promise<{ success: boolean; data: Record<string, string>; error?: string }> {
   return sendMessage('getPageStorage', { storageType })
+}
+
+export function useMessageListener<T = any>(
+  type: string,
+  handler: (message: T) => void,
+) {
+  const handlerRef = useRef(handler)
+  handlerRef.current = handler
+
+  useEffect(() => {
+    const listener = (message: any) => {
+      if (message.type === type) {
+        handlerRef.current(message)
+      }
+    }
+    chrome.runtime.onMessage.addListener(listener)
+    return () => {
+      chrome.runtime.onMessage.removeListener(listener)
+    }
+  }, [type])
 }

@@ -1,27 +1,12 @@
-import { SERVER_CONFIG } from '@/constants/config'
-import { shouldRunScript, parseMatchPatterns, matchUrl } from '@/utils/match-pattern'
+import type { PlasmoCSConfig } from "plasmo"
 
-function executeInMainWorld(code: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    try {
-      chrome.runtime.sendMessage({ type: 'executeInMainWorld', code }, (response) => {
-        if (chrome.runtime.lastError || !response || !response.success) {
-          reject(
-            new Error(
-              chrome.runtime.lastError?.message ||
-                (response && response.error) ||
-                '执行失败'
-            )
-          )
-          return
-        }
-        resolve()
-      })
-    } catch (e) {
-      reject(e as Error)
-    }
-  })
+export const config: PlasmoCSConfig = {
+  matches: ["<all_urls>"],
 }
+
+import { SERVER_CONFIG } from '@/constants/config'
+import { shouldRunScript } from '@/utils/match-pattern'
+import { sendExecuteInMainWorld } from '@/services/message'
 
 function runScriptContent(script: { content: string }): Promise<void> {
   let codeToRun = script.content
@@ -29,7 +14,7 @@ function runScriptContent(script: { content: string }): Promise<void> {
     const match = script.content.match(/\/\/\s*==\/UserScript==\s*\n([\s\S]*)/)
     if (match) codeToRun = match[1]
   }
-  return executeInMainWorld(codeToRun)
+  return sendExecuteInMainWorld(codeToRun)
 }
 
 let cachedScripts: Array<{ name: string; content: string }> = []
@@ -194,12 +179,5 @@ chrome.runtime.onMessage.addListener((message) => {
     onUrlChange(message.url)
   }
 })
-
-setInterval(() => {
-  const href = window.location.href
-  if (href !== lastUrl) {
-    onUrlChange(href)
-  }
-}, 300)
 
 loadAndRunScripts()

@@ -1,36 +1,28 @@
+import { Storage } from "@plasmohq/storage"
 import { STORAGE_KEY } from '@/constants/config'
 
-export function getScriptLibrary(): Promise<any[]> {
-  return new Promise((resolve) => {
+const storage = new Storage()
+
+export async function getScriptLibrary(): Promise<any[]> {
+  try {
+    const raw = await storage.get(STORAGE_KEY)
+    return JSON.parse(raw || '[]')
+  } catch {
     try {
-      chrome.storage.local.get([STORAGE_KEY], (result) => {
-        try {
-          resolve(JSON.parse(result[STORAGE_KEY] || '[]'))
-        } catch (_e) {
-          resolve([])
-        }
-      })
-    } catch (_e) {
-      try {
-        resolve(JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]'))
-      } catch (_e2) {
-        resolve([])
-      }
+      const raw = localStorage.getItem(STORAGE_KEY)
+      return JSON.parse(raw || '[]')
+    } catch {
+      return []
     }
-  })
+  }
 }
 
-export function saveScriptLibrary(scripts: any[]): Promise<void> {
-  return new Promise((resolve) => {
+export async function saveScriptLibrary(scripts: any[]): Promise<void> {
+  try {
+    await storage.set(STORAGE_KEY, JSON.stringify(scripts))
+  } catch {
     try {
-      chrome.storage.local.set({ [STORAGE_KEY]: JSON.stringify(scripts) }, resolve)
-    } catch (_e) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(scripts))
-        resolve()
-      } catch (_e2) {
-        resolve()
-      }
-    }
-  })
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(scripts))
+    } catch { /* ignore */ }
+  }
 }

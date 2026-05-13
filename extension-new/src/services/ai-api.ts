@@ -1,27 +1,4 @@
-import { SERVER_CONFIG, STORAGE_KEY } from '@/constants/config'
-import { shouldRunScript } from '@/utils/match-pattern'
-
-export function executeInMainWorld(code: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    try {
-      chrome.runtime.sendMessage({ type: 'executeInMainWorld', code }, (response) => {
-        if (chrome.runtime.lastError || !response || !response.success) {
-          reject(
-            new Error(
-              chrome.runtime.lastError?.message ||
-                (response && response.error) ||
-                'Extension context invalidated, please reload the page'
-            )
-          )
-          return
-        }
-        resolve()
-      })
-    } catch (e) {
-      reject(new Error('Extension context invalidated, please reload the page'))
-    }
-  })
-}
+import { SERVER_CONFIG } from '@/constants/config'
 
 export async function callOpenCodeAPI(
   systemPrompt: string,
