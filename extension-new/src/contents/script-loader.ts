@@ -6,7 +6,7 @@ export const config: PlasmoCSConfig = {
 
 import { SERVER_CONFIG } from '@/constants/config'
 import { shouldRunScript } from '@/utils/match-pattern'
-import { sendExecuteInMainWorld } from '@/services/message'
+import { sendExecuteInMainWorld, sendUpdateBadge } from '@/services/message'
 
 function runScriptContent(script: { content: string }): Promise<void> {
   let codeToRun = script.content
@@ -32,12 +32,12 @@ async function loadAndRunScripts() {
       },
     })
     if (!listResp.ok) {
-      chrome.runtime.sendMessage({ type: 'updateBadge', count: 0 })
+      sendUpdateBadge(0)
       return
     }
     const files = await listResp.json()
     if (!files || files.length === 0) {
-      chrome.runtime.sendMessage({ type: 'updateBadge', count: 0 })
+      sendUpdateBadge(0)
       return
     }
 
@@ -94,7 +94,7 @@ async function loadAndRunScripts() {
       }
     }
 
-    chrome.runtime.sendMessage({ type: 'updateBadge', count: executedCount })
+    sendUpdateBadge(executedCount)
   } catch (e) {
     console.error('[Script Loader] 加载脚本清单失败', e)
   }
@@ -167,7 +167,7 @@ async function onUrlChange(newUrl?: string) {
       }
     }
     if (executedCount > 0) {
-      chrome.runtime.sendMessage({ type: 'updateBadge', count: executedCount })
+      sendUpdateBadge(executedCount)
     }
   } finally {
     isChecking = false

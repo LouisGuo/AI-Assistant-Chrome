@@ -1,5 +1,5 @@
 import { useCallback, useRef } from 'react'
-import { sendGetCookies, sendGetPageStorage } from '@/services/message'
+import { sendGetCookies, sendGetPageStorage, sendInjectNetworkMonitor, sendRemoveNetworkMonitor } from '@/services/message'
 import type { NetworkRequest } from '@/types/network'
 import type { StorageData } from '@/types/storage'
 import type { RefData } from '@/types/ref'
@@ -75,7 +75,7 @@ export function useNetworkMonitor(
 
     window.addEventListener('message', onMessage)
     chrome.runtime.onMessage.addListener(onChromeMessage)
-    try { chrome.runtime.sendMessage({ type: 'injectNetworkMonitor' }) } catch (_e) { /* ignore */ }
+    try { sendInjectNetworkMonitor() } catch (_e) { /* ignore */ }
 
     const perfTimer = setTimeout(() => {
       perfDataMap.forEach((perf, url) => {
@@ -94,7 +94,7 @@ export function useNetworkMonitor(
       clearTimeout(perfTimer)
       window.removeEventListener('message', onMessage)
       chrome.runtime.onMessage.removeListener(onChromeMessage)
-      try { chrome.runtime.sendMessage({ type: 'removeNetworkMonitor' }) } catch (_e) { /* ignore */ }
+      try { sendRemoveNetworkMonitor() } catch (_e) { /* ignore */ }
       requestIdMap.clear(); perfDataMap.clear()
       const result = [...requests]
       setCollectedNetworkRequests(result)

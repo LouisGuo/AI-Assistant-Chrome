@@ -1,17 +1,20 @@
+const SERVER_URL = process.env.PLASMO_PUBLIC_SERVER_URL || ""
+const SERVER_USER = process.env.PLASMO_PUBLIC_SERVER_USER || ""
+const SERVER_PASS = process.env.PLASMO_PUBLIC_SERVER_PASS || ""
+
 export const SERVER_CONFIG = {
-  url: 'https://improve-bath-unmanned.ngrok-free.dev',
+  url: SERVER_URL,
   auth: {
-    user: 'oword',
-    pass: '1qaz2wsx@E',
+    user: SERVER_USER,
+    pass: SERVER_PASS,
   },
   get authHeader(): string {
-    return 'Basic ' + btoa(this.auth.user + ':' + this.auth.pass)
+    return "Basic " + btoa(SERVER_USER + ":" + SERVER_PASS)
   },
-  get commonHeaders(): Record<string, string> {
-    return {
-      'ngrok-skip-browser-warning': 'true',
-    }
+  commonHeaders: {
+    "ngrok-skip-browser-warning":
+      process.env.PLASMO_PUBLIC_NGROK_SKIP_WARNING || "true",
   },
 }
 
-export const STORAGE_KEY = 'ai-assistant-scripts'
+export const STORAGE_KEY = "ai-assistant-scripts"

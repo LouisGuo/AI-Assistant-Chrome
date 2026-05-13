@@ -1,69 +1,27 @@
-export type MessageType =
-  | 'executeInMainWorld'
-  | 'injectNetworkMonitor'
-  | 'removeNetworkMonitor'
-  | 'updateBadge'
-  | 'getCookies'
-  | 'getPageStorage'
+export type { RequestBody as UpdateBadgeRequest, ResponseBody as UpdateBadgeResponse } from "@/background/messages/updateBadge"
+export type { RequestBody as ExecuteInMainWorldRequest, ResponseBody as ExecuteInMainWorldResponse } from "@/background/messages/executeInMainWorld"
+export type { RequestBody as InjectNetworkMonitorRequest, ResponseBody as InjectNetworkMonitorResponse } from "@/background/messages/injectNetworkMonitor"
+export type { RequestBody as RemoveNetworkMonitorRequest, ResponseBody as RemoveNetworkMonitorResponse } from "@/background/messages/removeNetworkMonitor"
+export type { RequestBody as GetCookiesRequest, ResponseBody as GetCookiesResponse } from "@/background/messages/getCookies"
+export type { RequestBody as GetPageStorageRequest, ResponseBody as GetPageStorageResponse } from "@/background/messages/getPageStorage"
 
-export interface ExecuteInMainWorldRequest {
-  type: 'executeInMainWorld'
-  code: string
+export type BackgroundMessageName =
+  | "updateBadge"
+  | "executeInMainWorld"
+  | "injectNetworkMonitor"
+  | "removeNetworkMonitor"
+  | "getCookies"
+  | "getPageStorage"
+
+export interface AiNetUrlChangeMessage {
+  type: "aiNetUrlChange"
+  url: string
 }
 
-export interface ExecuteInMainWorldResponse {
-  success: boolean
-  error?: string
+export interface AiNetWebRequestMessage {
+  type: "aiNetWebRequest"
+  phase: "req" | "res"
+  data: any
 }
 
-export interface InjectNetworkMonitorRequest {
-  type: 'injectNetworkMonitor'
-}
-
-export interface InjectNetworkMonitorResponse {
-  success: boolean
-  error?: string
-}
-
-export interface RemoveNetworkMonitorRequest {
-  type: 'removeNetworkMonitor'
-}
-
-export interface RemoveNetworkMonitorResponse {
-  success: boolean
-  error?: string
-}
-
-export interface UpdateBadgeRequest {
-  type: 'updateBadge'
-  count: number
-}
-
-export interface GetCookiesRequest {
-  type: 'getCookies'
-}
-
-export interface GetCookiesResponse {
-  success: boolean
-  cookies: Array<{ name: string; value: string; domain: string; path: string }>
-  error?: string
-}
-
-export interface GetPageStorageRequest {
-  type: 'getPageStorage'
-  storageType: 'local' | 'session'
-}
-
-export interface GetPageStorageResponse {
-  success: boolean
-  data: Record<string, string>
-  error?: string
-}
-
-export type BackgroundMessage =
-  | ExecuteInMainWorldRequest
-  | InjectNetworkMonitorRequest
-  | RemoveNetworkMonitorRequest
-  | UpdateBadgeRequest
-  | GetCookiesRequest
-  | GetPageStorageRequest
+export type ContentMessage = AiNetUrlChangeMessage | AiNetWebRequestMessage | { type: "togglePanel" }

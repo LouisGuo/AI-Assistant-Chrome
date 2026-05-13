@@ -14,8 +14,7 @@ export default defineConfig({
       "cookies"
     ],
     host_permissions: [
-      "*://*/*",
-      "https://improve-bath-unmanned.ngrok-free.dev/*"
+      "*://*/*"
     ],
     action: {
       default_title: "Prompt Monkey"

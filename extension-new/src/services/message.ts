@@ -1,60 +1,56 @@
-import { useEffect, useRef } from 'react'
-import type { BackgroundMessage } from '@/types/message'
+import { useEffect, useRef } from "react"
+import { sendToBackground } from "@plasmohq/messaging"
+import type { RequestBody as UpdateBadgeReq, ResponseBody as UpdateBadgeRes } from "@/background/messages/updateBadge"
+import type { RequestBody as ExecuteReq, ResponseBody as ExecuteRes } from "@/background/messages/executeInMainWorld"
+import type { RequestBody as InjectReq, ResponseBody as InjectRes } from "@/background/messages/injectNetworkMonitor"
+import type { RequestBody as RemoveReq, ResponseBody as RemoveRes } from "@/background/messages/removeNetworkMonitor"
+import type { RequestBody as GetCookiesReq, ResponseBody as GetCookiesRes } from "@/background/messages/getCookies"
+import type { RequestBody as GetStorageReq, ResponseBody as GetStorageRes } from "@/background/messages/getPageStorage"
 
-type BackgroundMessageType = BackgroundMessage['type']
-
-export function sendMessage<T = any>(
-  type: BackgroundMessageType,
-  data?: Record<string, any>
-): Promise<T> {
-  return new Promise((resolve, reject) => {
-    try {
-      chrome.runtime.sendMessage({ type, ...data }, (response) => {
-        if (chrome.runtime.lastError) {
-          reject(new Error(chrome.runtime.lastError.message))
-          return
-        }
-        resolve(response as T)
-      })
-    } catch (e) {
-      reject(e)
-    }
+export function sendExecuteInMainWorld(code: string): Promise<ExecuteRes> {
+  return sendToBackground<ExecuteReq, ExecuteRes>({
+    name: "executeInMainWorld",
+    body: { code },
   })
 }
 
-export function sendExecuteInMainWorld(code: string): Promise<void> {
-  return sendMessage('executeInMainWorld', { code })
+export function sendInjectNetworkMonitor(): Promise<InjectRes> {
+  return sendToBackground<InjectReq, InjectRes>({
+    name: "injectNetworkMonitor",
+  })
 }
 
-export function sendInjectNetworkMonitor(): Promise<{ success: boolean; error?: string }> {
-  return sendMessage('injectNetworkMonitor')
+export function sendRemoveNetworkMonitor(): Promise<RemoveRes> {
+  return sendToBackground<RemoveReq, RemoveRes>({
+    name: "removeNetworkMonitor",
+  })
 }
 
-export function sendRemoveNetworkMonitor(): Promise<{ success: boolean; error?: string }> {
-  return sendMessage('removeNetworkMonitor')
+export function sendUpdateBadge(count: number): Promise<UpdateBadgeRes> {
+  return sendToBackground<UpdateBadgeReq, UpdateBadgeRes>({
+    name: "updateBadge",
+    body: { count },
+  })
 }
 
-export function sendUpdateBadge(count: number): Promise<void> {
-  return sendMessage('updateBadge', { count })
-}
-
-export function sendGetCookies(): Promise<{
-  success: boolean
-  cookies: Array<{ name: string; value: string; domain: string; path: string }>
-  error?: string
-}> {
-  return sendMessage('getCookies')
+export function sendGetCookies(): Promise<GetCookiesRes> {
+  return sendToBackground<GetCookiesReq, GetCookiesRes>({
+    name: "getCookies",
+  })
 }
 
 export function sendGetPageStorage(
-  storageType: 'local' | 'session'
-): Promise<{ success: boolean; data: Record<string, string>; error?: string }> {
-  return sendMessage('getPageStorage', { storageType })
+  storageType: "local" | "session"
+): Promise<GetStorageRes> {
+  return sendToBackground<GetStorageReq, GetStorageRes>({
+    name: "getPageStorage",
+    body: { storageType },
+  })
 }
 
 export function useMessageListener<T = any>(
   type: string,
-  handler: (message: T) => void,
+  handler: (message: T) => void
 ) {
   const handlerRef = useRef(handler)
   handlerRef.current = handler

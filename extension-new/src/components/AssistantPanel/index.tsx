@@ -279,6 +279,7 @@ export default function AssistantPanel() {
           storageData={storageData}
           onClose={() => setShowNetworkDialog(false)}
           onRef={addNetworkRefToInput}
+          onStorageDataChange={setStorageData}
         />
       )}
 

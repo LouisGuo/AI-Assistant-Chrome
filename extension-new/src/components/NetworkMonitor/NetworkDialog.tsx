@@ -12,6 +12,7 @@ interface NetworkRequestsDialogProps {
   storageData: StorageData
   onClose: () => void
   onRef: (name: string, selectedReqs: NetworkRequest[]) => void
+  onStorageDataChange: (data: StorageData) => void
 }
 
 function RefNameDialog({ count, onConfirm, onCancel }: { count: number; onConfirm: (name: string) => void; onCancel: () => void }) {
@@ -43,7 +44,7 @@ function RefNameDialog({ count, onConfirm, onCancel }: { count: number; onConfir
   )
 }
 
-export default function NetworkRequestsDialog({ requests, storageData, onClose, onRef }: NetworkRequestsDialogProps) {
+export default function NetworkRequestsDialog({ requests, storageData, onClose, onRef, onStorageDataChange }: NetworkRequestsDialogProps) {
   const completedRequests = requests.filter(r => !r.pending)
   const [activeTab, setActiveTab] = useState('Fetch/XHR')
   const [selectedIdx, setSelectedIdx] = useState(-1)
@@ -231,7 +232,7 @@ export default function NetworkRequestsDialog({ requests, storageData, onClose, 
           )}
         </div>
       </div>
-      {showStorage && <StoragePreviewDialog storageData={storageData} onClose={() => setShowStorage(false)} />}
+      {showStorage && <StoragePreviewDialog storageData={storageData} onClose={() => setShowStorage(false)} onStorageDataChange={onStorageDataChange} />}
       {showRefNameDialog && <RefNameDialog count={Array.from(checkedSet).length} onConfirm={handleRefConfirm} onCancel={() => setShowRefNameDialog(false)} />}
     </div>
   )
