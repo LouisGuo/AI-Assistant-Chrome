@@ -58,7 +58,6 @@ export default function ElementDetailPanel({ element, onClose, onRef }: ElementD
     if (activeTab === 'screenshot' && (!screenshotUrl || !screenshotUrl.startsWith('data:'))) { alert('请先等待截图生成完成'); return }
     if (content.length > 1000000) { alert(`内容太长（${content.length}字符），超过100万字符限制。`); return }
     onRef(currentEl, activeTab, content, getElementMeta(currentEl))
-    onClose()
   }
 
   const handleCopy = () => {

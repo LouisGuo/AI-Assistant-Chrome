@@ -18,6 +18,7 @@ import NetworkRequestsDialog from '@/components/NetworkMonitor/NetworkDialog'
 import HistoryTabs from '@/components/RefTag/HistoryTabs'
 import RefTagsContainer from '@/components/RefTag/RefTagsContainer'
 import ScriptLibrary from '@/components/ScriptLibrary'
+import RefNameDialog from '@/components/RefTag/RefNameDialog'
 
 import '@/styles/panel.css'
 
@@ -53,6 +54,8 @@ export default function AssistantPanel() {
   const [scriptLibraryScripts, setScriptLibraryScripts] = useState<Array<{ name: string; path: string; content: string; isActive: boolean }>>([])
   const [scriptLibraryLoading, setScriptLibraryLoading] = useState(false)
   const [isModifyingScript, setIsModifyingScript] = useState(false)
+  const [showDomRefDialog, setShowDomRefDialog] = useState(false)
+  const [pendingDomRef, setPendingDomRef] = useState<{ el: Element; tab: string; content: string; meta: ElementMeta; defaultDesc: string } | null>(null)
 
   useEffect(() => {
     if (outputRef.current) {
@@ -96,13 +99,26 @@ export default function AssistantPanel() {
     const textContent = el.textContent || (el as HTMLElement).innerText || ''
     const match = textContent.match(/\S+/)
     const defaultDesc = match ? match[0] : ''
-    const desc = prompt('请输入引用描述：', defaultDesc)
-    if (!desc || !desc.trim()) return
+    setPendingDomRef({ el, tab, content, meta, defaultDesc })
+    setShowDomRefDialog(true)
+  }, [])
+
+  const handleDomRefConfirm = useCallback((desc: string) => {
+    if (!pendingDomRef) return
+    const { el, tab, content, meta } = pendingDomRef
     const refId = 'ai_ref_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8)
     el.setAttribute('data-ai-ref-id', refId)
-    createRefMarker(el, desc.trim(), refId)
-    addRef({ desc: desc.trim(), content, selector: meta.uniqueSelector || meta.simpleSelector, tab, meta, refId, fullData: { desc: desc.trim(), content, tab, selector: meta.uniqueSelector || meta.simpleSelector, meta } })
-  }, [createRefMarker, addRef])
+    createRefMarker(el, desc, refId)
+    addRef({ desc, content, selector: meta.uniqueSelector || meta.simpleSelector, tab, meta, refId, fullData: { desc, content, tab, selector: meta.uniqueSelector || meta.simpleSelector, meta } })
+    setShowDomRefDialog(false)
+    setPendingDomRef(null)
+    setShowElementPanel(false)
+  }, [pendingDomRef, createRefMarker, addRef])
+
+  const handleDomRefCancel = useCallback(() => {
+    setShowDomRefDialog(false)
+    setPendingDomRef(null)
+  }, [])
 
   const restoreRefToInput = useCallback((ref: RefData) => {
     if (!ref.fullData) return
@@ -175,8 +191,6 @@ export default function AssistantPanel() {
   const generateBtnText = isModifyingScript ? '总结中...' : isGenerating ? (isFirstGeneration ? '生成中...' : '调整中...') : (isFirstGeneration ? '一键生成' : '调整一下')
   const inputPlaceholder = isFirstGeneration ? '描述你想要的功能，例如：帮我自动计算页面上的上次交易时间和挂牌时间差多久' : '输入调整内容进行调整，例如：请把显示的时间差改为小时格式'
 
-  const viewDomBtnSvgPath = viewDomBtnState === 2
-    ? 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm-1-13h2v6h-2zm0 8h2v2h-2z' + 'M8 8' : ''
   const viewDomBtnStateLabel = viewDomBtnState === 1 ? '选择中' : viewDomBtnState === 2 ? '监听中' : ''
 
   return (
@@ -287,6 +301,16 @@ export default function AssistantPanel() {
         <div style={{ position: 'fixed', top: '80px', right: '20px', background: '#4CAF50', color: 'white', padding: '12px 20px', borderRadius: '8px', zIndex: 999999, boxShadow: '0 2px 10px rgba(0,0,0,0.2)', fontSize: '13px' }}>
           {notification}
         </div>
+      )}
+
+      {showDomRefDialog && pendingDomRef && (
+        <RefNameDialog
+          title="引用DOM元素"
+          defaultValue={pendingDomRef.defaultDesc}
+          placeholder="输入引用描述"
+          onConfirm={handleDomRefConfirm}
+          onCancel={handleDomRefCancel}
+        />
       )}
     </>
   )

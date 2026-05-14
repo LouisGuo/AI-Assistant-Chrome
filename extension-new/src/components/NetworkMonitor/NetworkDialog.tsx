@@ -4,6 +4,7 @@ import { RESOURCE_TYPE_COLORS } from '@/types/network'
 import type { NetworkRequest } from '@/types/network'
 import type { StorageData } from '@/types/storage'
 import StoragePreviewDialog from './StoragePreview'
+import RefNameDialog from '@/components/RefTag/RefNameDialog'
 
 import '@/styles/network.css'
 
@@ -13,35 +14,6 @@ interface NetworkRequestsDialogProps {
   onClose: () => void
   onRef: (name: string, selectedReqs: NetworkRequest[]) => void
   onStorageDataChange: (data: StorageData) => void
-}
-
-function RefNameDialog({ count, onConfirm, onCancel }: { count: number; onConfirm: (name: string) => void; onCancel: () => void }) {
-  const [name, setName] = useState('网络请求')
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  useEffect(() => {
-    setTimeout(() => { if (inputRef.current) inputRef.current.focus() }, 50)
-    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancel() }
-    document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
-  }, [onCancel])
-
-  return (
-    <div style={{ position: 'fixed', top: 0, left: 0, width: '100%', height: '100%', background: 'rgba(0,0,0,0.5)', zIndex: 1000001, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-      onClick={(e) => { if (e.target === e.currentTarget) onCancel() }}>
-      <div style={{ width: '400px', background: 'white', borderRadius: '12px', boxShadow: '0 10px 40px rgba(0,0,0,0.3)', padding: '24px', fontFamily: '-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif' }}>
-        <div style={{ fontSize: '16px', fontWeight: 600, marginBottom: '16px', color: '#333' }}>引用网络请求 ({count}个)</div>
-        <input ref={inputRef} type="text" value={name} placeholder="输入引用名称，例如：订单接口"
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => { if (e.key === 'Enter') onConfirm(name.trim() || '网络请求') }}
-          style={{ width: '100%', padding: '10px 12px', border: '1px solid #e0e0e0', borderRadius: '8px', fontSize: '14px', boxSizing: 'border-box', marginBottom: '16px' }} />
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-          <button onClick={onCancel} style={{ padding: '8px 20px', border: '1px solid #e0e0e0', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', color: '#666', background: 'white' }}>取消</button>
-          <button onClick={() => onConfirm(name.trim() || '网络请求')} style={{ padding: '8px 20px', background: 'linear-gradient(135deg,#667eea,#764ba2)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: 600 }}>确认引用</button>
-        </div>
-      </div>
-    </div>
-  )
 }
 
 export default function NetworkRequestsDialog({ requests, storageData, onClose, onRef, onStorageDataChange }: NetworkRequestsDialogProps) {
@@ -233,7 +205,7 @@ export default function NetworkRequestsDialog({ requests, storageData, onClose, 
         </div>
       </div>
       {showStorage && <StoragePreviewDialog storageData={storageData} onClose={() => setShowStorage(false)} onStorageDataChange={onStorageDataChange} />}
-      {showRefNameDialog && <RefNameDialog count={Array.from(checkedSet).length} onConfirm={handleRefConfirm} onCancel={() => setShowRefNameDialog(false)} />}
+      {showRefNameDialog && <RefNameDialog title={`引用网络请求 (${Array.from(checkedSet).length}个)`} defaultValue="网络请求" placeholder="输入引用名称，例如：订单接口" onConfirm={handleRefConfirm} onCancel={() => setShowRefNameDialog(false)} />}
     </div>
   )
 }
