@@ -54,6 +54,7 @@ export default function AssistantPanel() {
   const [scriptLibraryScripts, setScriptLibraryScripts] = useState<Array<{ name: string; path: string; content: string; isActive: boolean }>>([])
   const [scriptLibraryLoading, setScriptLibraryLoading] = useState(false)
   const [isModifyingScript, setIsModifyingScript] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
   const [showDomRefDialog, setShowDomRefDialog] = useState(false)
   const [pendingDomRef, setPendingDomRef] = useState<{ el: Element; tab: string; content: string; meta: ElementMeta; defaultDesc: string } | null>(null)
 
@@ -93,6 +94,7 @@ export default function AssistantPanel() {
     setIsGenerating, setOutputVisible, setOutputText, setOutputError, setHistoryItems, setCurrentHistoryTabIndex,
     setCurrentScript, setSessionId, setScriptFileVisible, setIsFirstGeneration, setInputValue, setRefs,
     setIsModifyingScript, removeRefMarker, showNotificationMsg,
+    isSaving, setIsSaving,
   })
 
   const addDomRef = useCallback((el: Element, tab: string, content: string, meta: ElementMeta) => {
@@ -258,8 +260,8 @@ export default function AssistantPanel() {
             <div id="ai-action-row" style={{ marginTop: '10px', display: 'flex', gap: '8px' }}>
               <button className="ai-action-btn" id="run-script-btn" style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 1, background: '#ff9800', color: 'white' }}
                 onClick={() => handleRunScript()}>运行脚本</button>
-              <button className="ai-action-btn" id="save-to-server-btn" style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 0.5, background: '#4caf50', color: 'white', opacity: (sessionId && !isModifyingScript) ? 1 : 0.5, pointerEvents: (sessionId && !isModifyingScript) ? 'auto' : 'none' }}
-                onClick={handleSaveToServer}>保存脚本</button>
+              <button className="ai-action-btn" id="save-to-server-btn" disabled={isSaving} style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 0.5, background: '#4caf50', color: 'white', opacity: (sessionId && !isModifyingScript && !isSaving) ? 1 : 0.5, pointerEvents: (sessionId && !isModifyingScript && !isSaving) ? 'auto' : 'none' }}
+                onClick={handleSaveToServer}>{isSaving ? '保存中...' : '保存脚本'}</button>
               <button className="ai-action-btn" id="view-library-btn" style={{ flex: 0.5 }}
                 onClick={() => { setScriptLibraryVisible(!scriptLibraryVisible); if (!scriptLibraryVisible) handleLoadScriptLibrary() }}>
                 {scriptLibraryVisible ? '关闭脚本库' : '查看脚本库'}

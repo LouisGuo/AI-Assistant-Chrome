@@ -1,4 +1,5 @@
 import { SERVER_CONFIG } from '@/constants/config'
+import { buildSaveInstruction } from '@/prompts'
 
 export async function fetchScriptList(): Promise<any[]> {
   const resp = await fetch(SERVER_CONFIG.url + '/file?path=oword/', {
@@ -47,8 +48,7 @@ export async function saveScriptToServer(sessionId: string, fileName: string): P
         parts: [
           {
             type: 'text',
-            text:
-              '请把本次的用户脚本保存到项目跟目录oword文件夹内，文件名' + fileName + '.user.js',
+            text: buildSaveInstruction(fileName),
           },
         ],
       }),

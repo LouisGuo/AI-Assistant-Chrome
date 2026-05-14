@@ -12,6 +12,12 @@ interface HistoryTabsProps {
 export default function HistoryTabs({ historyItems, currentHistoryTabIndex, onTabChange, onRestoreRef }: HistoryTabsProps) {
   if (historyItems.length === 0) return null
 
+  let counts: Record<string, number> = {}
+  const labels = historyItems.map((item) => {
+    counts[item.type] = (counts[item.type] || 0) + 1
+    return counts[item.type] === 1 && item.type === '需求' ? '需求' : `${item.type}${counts[item.type]}`
+  })
+
   return (
     <div id="ai-history-container" style={{ display: 'block', marginBottom: '8px' }}>
       <div id="ai-history-tabs" style={{ display: 'flex', gap: '0', background: '#fafafa', borderBottom: '1px solid #e8e8e8', overflowX: 'auto' }}>
@@ -19,7 +25,7 @@ export default function HistoryTabs({ historyItems, currentHistoryTabIndex, onTa
           <button key={idx} className={`ai-history-tab ${idx === currentHistoryTabIndex ? 'active' : ''}`}
             onClick={() => onTabChange(idx)}>
             <span className={`ai-history-status-dot ${item.status}`} />
-            <span>{idx === 0 ? '需求' : `调整${idx}`}</span>
+            <span>{labels[idx]}</span>
           </button>
         ))}
       </div>

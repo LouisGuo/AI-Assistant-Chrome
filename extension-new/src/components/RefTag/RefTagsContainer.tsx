@@ -59,7 +59,7 @@ export default function RefTagsContainer({ refs, onRemove }: RefTagsContainerPro
             )}
             {refItem.tab === 'network' && <span style={{ fontSize: '10px', padding: '1px 4px', borderRadius: '3px', background: '#4caf50', color: 'white' }}>NET</span>}
             {escapeHtml(refItem.desc)}
-            <span style={{ cursor: 'pointer', marginLeft: '4px', fontSize: '14px', lineHeight: '1' }}
+            <span style={{ cursor: 'pointer', marginLeft: '2px', padding: '2px 4px', fontSize: '14px', lineHeight: '1', borderRadius: '3px' }}
               onClick={(e) => { e.stopPropagation(); onRemove(refItem.refId) }}>×</span>
           </span>
         ))}
