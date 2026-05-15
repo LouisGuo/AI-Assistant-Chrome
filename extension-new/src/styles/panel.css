@@ -300,6 +300,40 @@
   background: #aaa;
 }
 
+#ai-history-tabs::-webkit-scrollbar {
+  height: 3px;
+}
+
+#ai-history-tabs::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#ai-history-tabs::-webkit-scrollbar-thumb {
+  background: #d0d0d0;
+  border-radius: 2px;
+}
+
+#ai-history-tabs::-webkit-scrollbar-thumb:hover {
+  background: #d0d0d0;
+}
+
+.ai-history-row::-webkit-scrollbar {
+  height: 3px;
+}
+
+.ai-history-row::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ai-history-row::-webkit-scrollbar-thumb {
+  background: #d0d0d0;
+  border-radius: 2px;
+}
+
+.ai-history-row::-webkit-scrollbar-thumb:hover {
+  background: #d0d0d0;
+}
+
 .script-item {
   padding: 10px;
   background: #f9f9f9;

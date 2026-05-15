@@ -30,7 +30,7 @@ export default function HistoryTabs({ historyItems, currentHistoryTabIndex, onTa
         ))}
       </div>
       {historyItems[currentHistoryTabIndex] && (
-        <div style={{ padding: '4px 8px', background: '#fafafa', border: '1px solid #e8e8e8', borderTop: 'none', height: '24px', overflowX: 'auto', overflowY: 'hidden', display: 'flex', alignItems: 'center' }}>
+        <div className="ai-history-row" style={{ padding: '4px 8px', background: '#fafafa', border: '1px solid #e8e8e8', borderTop: 'none', height: '24px', overflowX: 'auto', overflowY: 'hidden', display: 'flex', alignItems: 'center' }}>
           {historyItems[currentHistoryTabIndex].text && (
             <div className="ai-history-text">{escapeHtml(historyItems[currentHistoryTabIndex].text)}</div>
           )}
