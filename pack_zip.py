@@ -1,7 +1,7 @@
 import os
 import zipfile
 
-src = "extension"
+src = "extension/build/chrome-mv3-prod"
 dst = "site/AI-Assistant-Chrome.zip"
 
 with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as zf:

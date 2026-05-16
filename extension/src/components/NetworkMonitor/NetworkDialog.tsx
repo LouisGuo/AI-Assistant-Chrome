@@ -77,11 +77,11 @@ export default function NetworkRequestsDialog({ requests, storageData, onClose, 
 
   const formatDetail = (req: NetworkRequest) => {
     const sections: JSX.Element[] = []
-    sections.push(renderDetailSection('General', `Method: ${req.method}\nURL: ${req.url}\nStatus: ${req.status || 'pending'}\nType: ${req.type || 'unknown'}\nSize: ${formatSize(req.size || 0)}\nDuration: ${formatDuration(req.duration || 0)}`))
-    if (req.reqHeaders && Object.keys(req.reqHeaders).length > 0) sections.push(renderDetailSection('Request Headers', JSON.stringify(req.reqHeaders, null, 2)))
-    if (req.reqBody) { let body = req.reqBody; try { body = JSON.stringify(JSON.parse(body), null, 2) } catch (_e) { /* ignore */ } sections.push(renderDetailSection('Request Body', body)) }
-    if (req.resHeaders && Object.keys(req.resHeaders).length > 0) sections.push(renderDetailSection('Response Headers', JSON.stringify(req.resHeaders, null, 2)))
-    if (req.resBody) { let res = req.resBody; try { res = JSON.stringify(JSON.parse(res), null, 2) } catch (_e) { /* ignore */ } sections.push(renderDetailSection('Response Body', res)) }
+    sections.push(<span key="General">{renderDetailSection('General', `Method: ${req.method}\nURL: ${req.url}\nStatus: ${req.status || 'pending'}\nType: ${req.type || 'unknown'}\nSize: ${formatSize(req.size || 0)}\nDuration: ${formatDuration(req.duration || 0)}`)}</span>)
+    if (req.reqHeaders && Object.keys(req.reqHeaders).length > 0) sections.push(<span key="RequestHeaders">{renderDetailSection('Request Headers', JSON.stringify(req.reqHeaders, null, 2))}</span>)
+    if (req.reqBody) { let body = req.reqBody; try { body = JSON.stringify(JSON.parse(body), null, 2) } catch (_e) { /* ignore */ } sections.push(<span key="RequestBody">{renderDetailSection('Request Body', body)}</span>) }
+    if (req.resHeaders && Object.keys(req.resHeaders).length > 0) sections.push(<span key="ResponseHeaders">{renderDetailSection('Response Headers', JSON.stringify(req.resHeaders, null, 2))}</span>)
+    if (req.resBody) { let res = req.resBody; try { res = JSON.stringify(JSON.parse(res), null, 2) } catch (_e) { /* ignore */ } sections.push(<span key="ResponseBody">{renderDetailSection('Response Body', res)}</span>) }
     return sections
   }
 
