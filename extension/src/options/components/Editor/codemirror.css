@@ -1,0 +1,93 @@
+/* CodeMirror theme matching the reference project */
+.CodeMirror {
+  background-color: transparent;
+  color: var(--editor-default);
+  font-family: var(--editor-font);
+  font-size: var(--editor-font-size);
+  font-weight: 400;
+  height: auto;
+  line-height: var(--editor-line-height);
+  text-rendering: unset;
+  -webkit-font-smoothing: antialiased;
+}
+
+.CodeMirror-gutters {
+  background-color: transparent;
+  border-right: 0;
+}
+
+.CodeMirror-activeline-background,
+.CodeMirror-activeline-gutter {
+  background-color: var(--editor-active-line);
+}
+
+.CodeMirror-linenumber {
+  color: var(--text-color-primary);
+  font-size: var(--editor-font-size);
+  opacity: 0.25;
+}
+
+.CodeMirror-activeline .CodeMirror-linenumber {
+  opacity: 0.5;
+}
+
+.CodeMirror-cursor {
+  border-left: 2px solid var(--text-color-secondary);
+}
+
+.CodeMirror-selected {
+  background-color: var(--editor-selected-bg);
+}
+
+div.CodeMirror span.CodeMirror-matchingbracket {
+  color: var(--editor-matching-bracket-color);
+  border-bottom: 2px solid var(--editor-matching-bracket-border);
+}
+
+div.CodeMirror span.CodeMirror-nonmatchingbracket {
+  color: var(--editor-non-matching-bracket);
+}
+
+.cm-s-default .cm-comment { color: var(--editor-comment); }
+.cm-s-default .cm-keyword { color: var(--editor-keyword); }
+.cm-s-default .cm-def { color: var(--editor-def); }
+.cm-s-default .cm-variable,
+.cm-s-default .cm-variable-2 { color: inherit; }
+.cm-s-default .cm-operator { color: var(--editor-operator); }
+.cm-s-default .cm-property { color: var(--editor-property); }
+.cm-s-default .cm-string { color: var(--editor-string); }
+.cm-s-default .cm-string-2 { color: var(--editor-string-2); }
+.cm-s-default .cm-number { color: var(--editor-number); }
+.cm-s-default .cm-atom { color: var(--editor-atom); }
+.cm-s-default .cm-error { color: var(--color-red); }
+.cm-s-default .cm-variable-3,
+.cm-s-default .cm-builtin,
+.cm-s-default .cm-qualifier,
+.cm-s-default .cm-tag { color: var(--editor-def); }
+
+.CodeMirror .cm-whitespace::before {
+  color: var(--editor-invisible);
+}
+
+.CodeMirror-scroll {
+  overscroll-behavior: none;
+}
+
+.CodeMirror-focused .CodeMirror-selected {
+  background-color: var(--editor-selected-bg);
+}
+
+.CodeMirror-foldgutter {
+  width: 0.5rem;
+}
+
+.CodeMirror-foldgutter-open,
+.CodeMirror-foldgutter-folded {
+  cursor: pointer;
+  opacity: 0.5;
+}
+
+.CodeMirror-foldgutter-open:hover,
+.CodeMirror-foldgutter-folded:hover {
+  opacity: 1;
+}
