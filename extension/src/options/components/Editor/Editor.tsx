@@ -6,9 +6,9 @@ import { sendCheckFsConfigured } from '../../../services/message'
 import CodeMirrorEditor from './CodeMirror'
 import type { CodeMirrorHandle } from './CodeMirror'
 
-const iconDownload = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`
-const iconTrash = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><line x1="10" y1="11" x2="10" y2="17"/><line x1="14" y1="11" x2="14" y2="17"/></svg>`
-const iconSync = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>`
+const iconSync = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 18 24"><path d="M9 3.273V0L4.75 4.364 9 8.727V5.455c3.517 0 6.375 2.934 6.375 6.545a6.54 6.54 0 01-.744 3.055l1.551 1.592A8.821 8.821 0 0017.5 12c0-4.822-3.804-8.727-8.5-8.727zm0 15.272c-3.517 0-6.375-2.934-6.375-6.545 0-1.102.266-2.15.744-3.055L1.817 7.353A8.821 8.821 0 00.5 12c0 4.822 3.804 8.727 8.5 8.727V24l4.25-4.364L9 15.273v3.272z"/></svg>`
+const iconDownload = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.5 0 24 24"><path d="M19 8.47h-5.429V0H5.43v8.47H0l9.5 9.883L19 8.47zM0 21.177V24h19v-2.824H0z"/></svg>`
+const iconTrash = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.5 0 24 24"><path d="M7.125 0L5.937 1.2h-4.75C.532 1.2 0 1.738 0 2.4c0 .662.532 1.2 1.188 1.2h16.625C18.468 3.6 19 3.062 19 2.4c0-.662-.532-1.2-1.188-1.2h-4.75L11.876 0h-4.75zM1.187 6v15.6c0 1.32 1.07 2.4 2.375 2.4h11.876c1.306 0 2.374-1.08 2.374-2.4V6H1.188zm4.75 2.4c.656 0 1.188.538 1.188 1.2v10.8c0 .662-.532 1.2-1.188 1.2a1.194 1.194 0 01-1.187-1.2V9.6c0-.662.532-1.2 1.188-1.2zm7.125 0c.656 0 1.188.538 1.188 1.2v10.8c0 .662-.532 1.2-1.188 1.2a1.194 1.194 0 01-1.187-1.2V9.6c0-.662.532-1.2 1.188-1.2z"/></svg>`
 
 import IconButton from '../IconButton'
 

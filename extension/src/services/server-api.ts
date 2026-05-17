@@ -1,5 +1,4 @@
 import { SERVER_CONFIG } from '@/constants/config'
-import { buildSaveInstruction } from '@/prompts'
 
 export async function fetchScriptList(): Promise<any[]> {
   const resp = await fetch(SERVER_CONFIG.url + '/file?path=oword/', {
@@ -34,29 +33,3 @@ export async function fetchScriptContent(path: string): Promise<string> {
   return content
 }
 
-export async function saveScriptToServer(sessionId: string, fileName: string): Promise<void> {
-  const msgResp = await fetch(
-    SERVER_CONFIG.url + '/session/' + encodeURIComponent(sessionId) + '/message',
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: SERVER_CONFIG.authHeader,
-        ...SERVER_CONFIG.commonHeaders,
-      },
-      body: JSON.stringify({
-        parts: [
-          {
-            type: 'text',
-            text: buildSaveInstruction(fileName),
-          },
-        ],
-      }),
-    }
-  )
-
-  if (!msgResp.ok) {
-    const errText = await msgResp.text()
-    throw new Error('发送保存指令失败: ' + msgResp.status + ' - ' + errText)
-  }
-}
