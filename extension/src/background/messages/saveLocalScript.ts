@@ -1,5 +1,6 @@
 import type { PlasmoMessaging } from "@plasmohq/messaging"
-import { loadSavedHandle, requestPermission, writeFileContent } from "@/utils/script-fs"
+import { getFsContext, invalidateFsCache } from "@/utils/fs-cache"
+import { writeFileContent } from "@/utils/script-fs"
 
 export type RequestBody = {
   filename: string
@@ -13,19 +14,18 @@ export type ResponseBody = {
 
 const handler: PlasmoMessaging.MessageHandler<RequestBody, ResponseBody> = async (req, res) => {
   try {
-    const handle = await loadSavedHandle()
+    const { handle, granted } = await getFsContext()
     if (!handle) {
       res.send({ success: false, error: 'NO_HANDLE' })
       return
     }
-
-    const granted = await requestPermission(handle, 'readwrite')
     if (!granted) {
       res.send({ success: false, error: 'PERMISSION_DENIED' })
       return
     }
 
     await writeFileContent(handle, req.body!.filename, req.body!.content)
+    invalidateFsCache()
     res.send({ success: true })
   } catch (e: any) {
     res.send({ success: false, error: e.message })

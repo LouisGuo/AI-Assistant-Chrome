@@ -5,7 +5,8 @@ import { useScriptActions } from '@/hooks/useScriptActions'
 import { useNetworkMonitor } from '@/hooks/useNetworkMonitor'
 import { useElementPicker } from '@/hooks/useElementPicker'
 import { useMessageListener } from '@/services/message-hooks'
-import { sendGetLocalScripts, sendOpenOptionsPage } from '@/services/message'
+import { sendOpenOptionsPage } from '@/services/message'
+import { loadScriptCache } from '@/utils/script-cache'
 import { shouldRunScript } from '@/utils/match-pattern'
 import { escapeHtml } from '@/utils/escape'
 import { extractScriptName } from '@/utils/script-helpers'
@@ -175,16 +176,10 @@ export default function AssistantPanel() {
   const handleLoadScriptLibrary = useCallback(async () => {
     setScriptLibraryLoading(true)
     try {
-      const result = await sendGetLocalScripts()
-      if (result.error === 'NO_HANDLE' || result.error === 'PERMISSION_DENIED') {
-        showNotificationMsg('请先在选项页面配置本地脚本目录')
-        setScriptLibraryLoading(false)
-        sendOpenOptionsPage()
-        return
-      }
+      const allScripts = await loadScriptCache()
       const currentUrl = window.location.href
-      const allScripts = result.scripts || []
       const scriptData: Array<{ name: string; path: string; content: string; isActive: boolean }> = []
+
       for (const script of allScripts) {
         const isActive = shouldRunScript(script.content, currentUrl)
         if (!isActive) continue

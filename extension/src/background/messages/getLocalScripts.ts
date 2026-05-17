@@ -1,5 +1,7 @@
 import type { PlasmoMessaging } from "@plasmohq/messaging"
-import { loadSavedHandle, listScriptFiles, readFileContent, requestPermission } from "@/utils/script-fs"
+import { getFsContext } from "@/utils/fs-cache"
+import { listScriptFiles, readFile } from "@/utils/script-fs"
+import { dedupRequest } from "@/utils/request-dedup"
 
 export type RequestBody = Record<string, never>
 
@@ -13,33 +15,34 @@ export type ResponseBody = {
   error?: string
 }
 
+async function loadAllScripts(): Promise<ResponseBody> {
+  const { handle, granted } = await getFsContext()
+  if (!handle) {
+    return { scripts: [], error: 'NO_HANDLE' }
+  }
+  if (!granted) {
+    return { scripts: [], error: 'PERMISSION_DENIED' }
+  }
+
+  const files = await listScriptFiles(handle)
+  const scripts: ScriptItem[] = []
+
+  for (const file of files) {
+    try {
+      const { content } = await readFile(file.handle)
+      scripts.push({ name: file.name, content })
+    } catch (_e) {
+      // skip unreadable files
+    }
+  }
+
+  return { scripts }
+}
+
 const handler: PlasmoMessaging.MessageHandler<RequestBody, ResponseBody> = async (_req, res) => {
   try {
-    const handle = await loadSavedHandle()
-    if (!handle) {
-      res.send({ scripts: [], error: 'NO_HANDLE' })
-      return
-    }
-
-    const granted = await requestPermission(handle, 'readwrite')
-    if (!granted) {
-      res.send({ scripts: [], error: 'PERMISSION_DENIED' })
-      return
-    }
-
-    const files = await listScriptFiles(handle)
-    const scripts: ScriptItem[] = []
-
-    for (const file of files) {
-      try {
-        const content = await readFileContent(file.handle)
-        scripts.push({ name: file.name, content })
-      } catch (_e) {
-        // skip unreadable files
-      }
-    }
-
-    res.send({ scripts })
+    const result = await dedupRequest('getLocalScripts', loadAllScripts)
+    res.send(result)
   } catch (e: any) {
     res.send({ scripts: [], error: e.message })
   }

@@ -1,5 +1,6 @@
 import type { PlasmoMessaging } from "@plasmohq/messaging"
-import { loadSavedHandle, listScriptFiles, readFileContent, requestPermission } from "@/utils/script-fs"
+import { getFsContext } from "@/utils/fs-cache"
+import { listScriptFiles, readFile } from "@/utils/script-fs"
 
 export type RequestBody = {
   filename: string
@@ -12,13 +13,11 @@ export type ResponseBody = {
 
 const handler: PlasmoMessaging.MessageHandler<RequestBody, ResponseBody> = async (req, res) => {
   try {
-    const handle = await loadSavedHandle()
+    const { handle, granted } = await getFsContext()
     if (!handle) {
       res.send({ content: '', error: 'NO_HANDLE' })
       return
     }
-
-    const granted = await requestPermission(handle, 'readwrite')
     if (!granted) {
       res.send({ content: '', error: 'PERMISSION_DENIED' })
       return
@@ -31,7 +30,7 @@ const handler: PlasmoMessaging.MessageHandler<RequestBody, ResponseBody> = async
       return
     }
 
-    const content = await readFileContent(target.handle)
+    const { content } = await readFile(target.handle)
     res.send({ content })
   } catch (e: any) {
     res.send({ content: '', error: e.message })

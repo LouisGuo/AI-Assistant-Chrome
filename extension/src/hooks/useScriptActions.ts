@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { callOpenCodeAPI } from '@/services/ai-api'
 import { sendExecuteInMainWorld, sendSaveLocalScript, sendOpenOptionsPage } from '@/services/message'
 import { extractScriptFromContent, extractScriptName } from '@/utils/script-helpers'
+import { invalidateScriptCache } from '@/utils/script-cache'
 import { SCRIPT_CREATION_SYSTEM, SCRIPT_MODIFY_SYSTEM, buildCreateUserMessage, buildModifyUserMessage, buildSummarizeUserMessage } from '@/prompts'
 import type { RefData, HistoryItem } from '@/types/ref'
 
@@ -151,6 +152,7 @@ export function useScriptActions({
     try {
       const result = await sendSaveLocalScript(scriptName, currentScript)
       if (result.success) {
+        invalidateScriptCache()
         showNotificationMsg('脚本已保存到本地目录: ' + scriptName)
         const updatedItems = [...newHistoryItems]
         updatedItems[currentHistoryIndex] = { ...updatedItems[currentHistoryIndex], status: 'success' }

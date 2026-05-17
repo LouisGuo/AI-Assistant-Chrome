@@ -2,6 +2,7 @@ import { useRef, useState, useEffect, useCallback } from 'react'
 import { useAppState, type ScriptItem } from '../../store'
 import { formatDate, downloadFile, nameToFilename } from '../../utils'
 import { parseUserScriptMetadata } from '../../us-parser'
+import { sendCheckFsConfigured } from '../../../services/message'
 import CodeMirrorEditor from './CodeMirror'
 import type { CodeMirrorHandle } from './CodeMirror'
 
@@ -96,6 +97,7 @@ export default function Editor({ onCodeChange, cmRef }: EditorProps) {
       onCodeChange(false)
 
       dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `Saved ${newFilename}`, type: 'info' } })
+      sendCheckFsConfigured().catch(() => {})
     } catch (e: any) {
       dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `Save failed: ${e.message}`, type: 'error' } })
     } finally {

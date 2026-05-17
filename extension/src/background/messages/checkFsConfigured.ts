@@ -1,5 +1,5 @@
 import type { PlasmoMessaging } from "@plasmohq/messaging"
-import { loadSavedHandle, requestPermission } from "@/utils/script-fs"
+import { getFsContext } from "@/utils/fs-cache"
 import { notifyFsConfigured, isFsConfigured } from "../badge-manager"
 
 export type RequestBody = Record<string, never>
@@ -11,12 +11,11 @@ export type ResponseBody = {
 
 const handler: PlasmoMessaging.MessageHandler<RequestBody, ResponseBody> = async (_req, res) => {
   try {
-    const handle = await loadSavedHandle()
+    const { handle, granted } = await getFsContext()
     if (!handle) {
       res.send({ configured: false, error: 'NO_HANDLE' })
       return
     }
-    const granted = await requestPermission(handle, 'readwrite')
     if (granted) {
       notifyFsConfigured()
     }

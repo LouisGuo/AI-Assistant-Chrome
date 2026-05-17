@@ -1,5 +1,6 @@
 import { useAppState, type ScriptItem } from '../../store'
 import { sortBy } from '../../utils'
+import { sendCheckFsConfigured } from '../../../services/message'
 import SidebarItem from './SidebarItem'
 import SidebarFilter from './SidebarFilter'
 import Dropdown from '../Dropdown'
@@ -43,6 +44,7 @@ export default function Sidebar({ onNewItem, onOpenSettings, style }: SidebarPro
     })
     const { writeFileContent } = await import('../../filesystem')
     await writeFileContent(state.dirHandle, item.filename, newContent)
+    sendCheckFsConfigured().catch(() => {})
   }
 
   const handleActivate = (item: ScriptItem) => {

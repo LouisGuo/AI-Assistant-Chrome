@@ -1,4 +1,4 @@
-import { loadSavedHandle, requestPermission } from "@/utils/script-fs"
+import { getFsContext } from "@/utils/fs-cache"
 
 const badgeCounts: Record<number, number> = {}
 
@@ -6,9 +6,7 @@ let fsConfigured = false
 
 async function checkFsConfigured(): Promise<boolean> {
   try {
-    const handle = await loadSavedHandle()
-    if (!handle) return false
-    const granted = await requestPermission(handle, 'readwrite')
+    const { granted } = await getFsContext()
     return granted
   } catch {
     return false
