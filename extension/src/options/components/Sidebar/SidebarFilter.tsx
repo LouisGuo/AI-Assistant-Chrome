@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAppState, type SortOrder } from '../../store'
 import Dropdown from '../Dropdown'
 
-const iconSort = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="16" y2="12"/><line x1="4" y1="18" x2="12" y2="18"/></svg>`
+const iconSort = `<svg viewBox="0 0 24 16"><path d="M0 16h8v-2.667H0V16zM0 0v2.667h24V0H0zm0 9.333h16V6.667H0v2.666z"/></svg>`
 const iconClear = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
 
 const sortOptions: { value: SortOrder; label: string }[] = [
@@ -52,7 +52,7 @@ export default function SidebarFilter({ disabled }: SidebarFilterProps) {
         </Dropdown>
         <input
           type="text"
-          placeholder="Search..."
+          placeholder="Search and filter here..."
           autoCapitalize="off"
           autoComplete="off"
           spellCheck={false}
