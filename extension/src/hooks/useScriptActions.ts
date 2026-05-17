@@ -1,7 +1,6 @@
 import { useCallback } from 'react'
 import { callOpenCodeAPI } from '@/services/ai-api'
-import { sendExecuteInMainWorld } from '@/services/message'
-import { saveScriptToServer } from '@/services/server-api'
+import { sendExecuteInMainWorld, sendSaveLocalScript, sendOpenOptionsPage } from '@/services/message'
 import { extractScriptFromContent, extractScriptName } from '@/utils/script-helpers'
 import { SCRIPT_CREATION_SYSTEM, SCRIPT_MODIFY_SYSTEM, buildCreateUserMessage, buildModifyUserMessage, buildSummarizeUserMessage } from '@/prompts'
 import type { RefData, HistoryItem } from '@/types/ref'
@@ -137,26 +136,36 @@ export function useScriptActions({
 
   const handleSaveToServer = useCallback(async () => {
     if (!currentScript) { alert('没有可保存的脚本'); return }
-    if (!sessionId) { alert('没有可用的会话，请先生成脚本'); return }
     if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
       alert('保存脚本功能需要在 Chrome 扩展中使用'); return
     }
     if (!(chrome as any).runtime?.id) { alert('扩展上下文已失效，请刷新页面后重试。'); return }
     const scriptName = extractScriptName(currentScript)
-    const fileName = scriptName.replace('.user.js', '')
 
-    const newHistoryItems = [...historyItems, { type: '保存', text: fileName, refsData: [] as RefData[], status: 'loading' as const }]
+    const newHistoryItems = [...historyItems, { type: '保存', text: scriptName, refsData: [] as RefData[], status: 'loading' as const }]
     setHistoryItems(newHistoryItems)
     const currentHistoryIndex = newHistoryItems.length - 1
     setCurrentHistoryTabIndex(currentHistoryIndex)
     setIsSaving(true)
 
     try {
-      await saveScriptToServer(sessionId, fileName)
-      showNotificationMsg('保存指令已发送，脚本 "' + scriptName + '" 正在保存到 oword/ 目录')
-      const updatedItems = [...newHistoryItems]
-      updatedItems[currentHistoryIndex] = { ...updatedItems[currentHistoryIndex], status: 'success' }
-      setHistoryItems(updatedItems)
+      const result = await sendSaveLocalScript(scriptName, currentScript)
+      if (result.success) {
+        showNotificationMsg('脚本已保存到本地目录: ' + scriptName)
+        const updatedItems = [...newHistoryItems]
+        updatedItems[currentHistoryIndex] = { ...updatedItems[currentHistoryIndex], status: 'success' }
+        setHistoryItems(updatedItems)
+      } else {
+        if (result.error === 'NO_HANDLE' || result.error === 'PERMISSION_DENIED') {
+          showNotificationMsg('请先在选项页面配置本地脚本目录')
+          sendOpenOptionsPage()
+        } else {
+          alert('保存失败: ' + (result.error || '未知错误'))
+        }
+        const updatedItems = [...newHistoryItems]
+        updatedItems[currentHistoryIndex] = { ...updatedItems[currentHistoryIndex], status: 'error' }
+        setHistoryItems(updatedItems)
+      }
     } catch (e: any) {
       alert('保存失败: ' + e.message)
       const updatedItems = [...newHistoryItems]
@@ -165,7 +174,7 @@ export function useScriptActions({
     } finally {
       setIsSaving(false)
     }
-  }, [currentScript, sessionId, showNotificationMsg, historyItems, setHistoryItems, setCurrentHistoryTabIndex, setIsSaving])
+  }, [currentScript, showNotificationMsg, historyItems, setHistoryItems, setCurrentHistoryTabIndex, setIsSaving])
 
   const handleDownloadScript = useCallback(() => {
     const script = currentScript

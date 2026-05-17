@@ -4,9 +4,8 @@ export const config: PlasmoCSConfig = {
   matches: ["<all_urls>"],
 }
 
-import { SERVER_CONFIG } from '@/constants/config'
 import { shouldRunScript } from '@/utils/match-pattern'
-import { sendExecuteInMainWorld, sendUpdateBadge, onContentMessage } from '@/services/message'
+import { sendExecuteInMainWorld, sendUpdateBadge, onContentMessage, sendGetLocalScripts } from '@/services/message'
 import type { AiNetUrlChangeMessage } from '@/types/message'
 
 function runScriptContent(script: { content: string }): Promise<void> {
@@ -25,79 +24,35 @@ let isChecking = false
 
 async function loadAndRunScripts() {
   try {
-    const listResp = await fetch(SERVER_CONFIG.url + '/file?path=oword/', {
-      method: 'GET',
-      headers: {
-        Authorization: SERVER_CONFIG.authHeader,
-        ...SERVER_CONFIG.commonHeaders,
-      },
-    })
-    if (!listResp.ok) {
-      sendUpdateBadge(0)
-      return
-    }
-    const files = await listResp.json()
-    if (!files || files.length === 0) {
+    const result = await sendGetLocalScripts()
+    if (!result.scripts || result.scripts.length === 0) {
       sendUpdateBadge(0)
       return
     }
 
-    const jsFiles = files.filter(
-      (f: any) => f.type === 'file' && f.name.endsWith('.user.js')
-    )
     const currentUrl = window.location.href
     lastUrl = currentUrl
 
     cachedScripts = []
     let executedCount = 0
 
-    for (const file of jsFiles) {
-      try {
-        const contentResp = await fetch(
-          SERVER_CONFIG.url +
-            '/file/content?path=' +
-            encodeURIComponent(file.path),
-          {
-            method: 'GET',
-            headers: {
-              Authorization: SERVER_CONFIG.authHeader,
-              ...SERVER_CONFIG.commonHeaders,
-            },
-          }
-        )
-        if (!contentResp.ok) continue
-        let content = await contentResp.text()
-        try {
-          const parsed = JSON.parse(content)
-          if (parsed.content) content = parsed.content
-        } catch (_e) {
-          // not JSON
-        }
+    for (const script of result.scripts) {
+      const scriptEntry = { name: script.name, content: script.content }
+      cachedScripts.push(scriptEntry)
 
-        const scriptEntry = { name: file.name, content: content }
-        cachedScripts.push(scriptEntry)
-
-        if (!shouldRunScript(content, currentUrl)) {
-          console.log(
-            '[Script Loader] 跳过脚本 ' +
-              file.name +
-              ' (@match 不匹配当前页面)'
-          )
-          continue
-        }
-
-        await runScriptContent(scriptEntry)
-        executedUrls[file.name + '::' + currentUrl] = true
-        executedCount++
-        console.log('[Script Loader] 已执行脚本: ' + file.name)
-      } catch (e) {
-        console.error('[Script Loader] 执行脚本失败: ' + file.name, e)
+      if (!shouldRunScript(script.content, currentUrl)) {
+        continue
       }
+
+      await runScriptContent(scriptEntry)
+      executedUrls[script.name + '::' + currentUrl] = true
+      executedCount++
+      console.log('[Script Loader] 已执行脚本: ' + script.name)
     }
 
     sendUpdateBadge(executedCount)
   } catch (e) {
-    console.error('[Script Loader] 加载脚本清单失败', e)
+    console.error('[Script Loader] 加载本地脚本失败', e)
   }
 }
 
@@ -136,12 +91,8 @@ async function onUrlChange(newUrl?: string) {
     if (currentUrl === lastUrl) return
     const _oldUrl = lastUrl
     lastUrl = currentUrl
-    console.log('[Script Loader] URL changed: ' + _oldUrl + ' -> ' + currentUrl)
 
-    if (cachedScripts.length === 0) {
-      console.log('[Script Loader] No cached scripts, skipping')
-      return
-    }
+    if (cachedScripts.length === 0) return
 
     await waitForDomStable(3000)
 
@@ -156,14 +107,9 @@ async function onUrlChange(newUrl?: string) {
           await runScriptContent(script)
           executedUrls[key] = true
           executedCount++
-          console.log(
-            '[Script Loader] SPA导航后执行脚本: ' + script.name
-          )
+          console.log('[Script Loader] SPA导航后执行脚本: ' + script.name)
         } catch (e) {
-          console.error(
-            '[Script Loader] SPA导航后执行脚本失败: ' + script.name,
-            e
-          )
+          console.error('[Script Loader] SPA导航后执行脚本失败: ' + script.name, e)
         }
       }
     }

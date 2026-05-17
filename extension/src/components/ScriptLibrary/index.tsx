@@ -8,6 +8,8 @@ interface ScriptLibraryProps {
   onModify: (content: string, name: string) => void
   isGenerating: boolean
   hasExisting: boolean
+  onViewAll: () => void
+  totalCount: number
 }
 
 function ScriptViewPanel({ filePath, content, onClose }: { filePath: string; content: string; onClose: () => void }) {
@@ -30,16 +32,16 @@ function ScriptViewPanel({ filePath, content, onClose }: { filePath: string; con
   )
 }
 
-export default function ScriptLibrary({ scripts, loading, onRun, onModify, isGenerating, hasExisting }: ScriptLibraryProps) {
+export default function ScriptLibrary({ scripts, loading, onRun, onModify, isGenerating, hasExisting, onViewAll, totalCount }: ScriptLibraryProps) {
   const [viewScript, setViewScript] = useState<{ path: string; content: string } | null>(null)
-
-  if (!loading && scripts.length === 0) return null
 
   return (
     <>
-      <div id="script-library" className="show" style={{ marginTop: '15px', maxHeight: '120px', overflowY: 'auto' }}>
+      <div id="script-library" className="show" style={{ marginTop: '15px', maxHeight: '140px', overflowY: 'auto' }}>
         {loading ? (
           <div style={{ padding: '10px', textAlign: 'center', color: '#999' }}>加载中...</div>
+        ) : scripts.length === 0 ? (
+          <div style={{ padding: '8px', textAlign: 'center', color: '#999', fontSize: '12px' }}>当前页面无匹配脚本</div>
         ) : (
           scripts.map((script, idx) => (
             <div key={idx} className="script-item" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
@@ -67,6 +69,10 @@ export default function ScriptLibrary({ scripts, loading, onRun, onModify, isGen
             </div>
           ))
         )}
+        <div onClick={onViewAll}
+          style={{ padding: '6px 8px', textAlign: 'center', color: '#667eea', fontSize: '12px', cursor: 'pointer', fontWeight: 500 }}>
+          查看全部 ({totalCount}) →
+        </div>
       </div>
       {viewScript && <ScriptViewPanel filePath={viewScript.path} content={viewScript.content} onClose={() => setViewScript(null)} />}
     </>

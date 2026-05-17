@@ -4,8 +4,8 @@ import { useRefMarkers } from '@/hooks/useRefMarkers'
 import { useScriptActions } from '@/hooks/useScriptActions'
 import { useNetworkMonitor } from '@/hooks/useNetworkMonitor'
 import { useElementPicker } from '@/hooks/useElementPicker'
-import { fetchScriptList, fetchScriptContent } from '@/services/server-api'
 import { useMessageListener } from '@/services/message-hooks'
+import { sendGetLocalScripts, sendOpenOptionsPage } from '@/services/message'
 import { shouldRunScript } from '@/utils/match-pattern'
 import { escapeHtml } from '@/utils/escape'
 import { extractScriptName } from '@/utils/script-helpers'
@@ -52,6 +52,7 @@ export default function AssistantPanel() {
   const [storageData, setStorageData] = useState<StorageData>({ cookies: [], localStorage: [], sessionStorage: [] })
   const [showNetworkDialog, setShowNetworkDialog] = useState(false)
   const [scriptLibraryScripts, setScriptLibraryScripts] = useState<Array<{ name: string; path: string; content: string; isActive: boolean }>>([])
+  const [scriptLibraryTotalCount, setScriptLibraryTotalCount] = useState(0)
   const [scriptLibraryLoading, setScriptLibraryLoading] = useState(false)
   const [isModifyingScript, setIsModifyingScript] = useState(false)
   const [isSaving, setIsSaving] = useState(false)
@@ -174,21 +175,26 @@ export default function AssistantPanel() {
   const handleLoadScriptLibrary = useCallback(async () => {
     setScriptLibraryLoading(true)
     try {
-      const files = await fetchScriptList()
-      const currentUrl = window.location.href
-      const scriptData: Array<{ name: string; path: string; content: string; isActive: boolean }> = []
-      for (const file of files) {
-        try {
-          const content = await fetchScriptContent(file.path)
-          const isActive = shouldRunScript(content, currentUrl)
-          scriptData.push({ name: file.name, path: file.path, content, isActive })
-        } catch (_e) { /* skip */ }
+      const result = await sendGetLocalScripts()
+      if (result.error === 'NO_HANDLE' || result.error === 'PERMISSION_DENIED') {
+        showNotificationMsg('请先在选项页面配置本地脚本目录')
+        setScriptLibraryLoading(false)
+        sendOpenOptionsPage()
+        return
       }
-      scriptData.sort((a, b) => (a.isActive ? 0 : 1) - (b.isActive ? 0 : 1))
+      const currentUrl = window.location.href
+      const allScripts = result.scripts || []
+      const scriptData: Array<{ name: string; path: string; content: string; isActive: boolean }> = []
+      for (const script of allScripts) {
+        const isActive = shouldRunScript(script.content, currentUrl)
+        if (!isActive) continue
+        scriptData.push({ name: script.name, path: script.name, content: script.content, isActive })
+      }
       setScriptLibraryScripts(scriptData)
+      setScriptLibraryTotalCount(allScripts.length)
     } catch (_e) { /* ignore */ }
     setScriptLibraryLoading(false)
-  }, [])
+  }, [showNotificationMsg])
 
   const generateBtnText = isModifyingScript ? '总结中...' : isGenerating ? (isFirstGeneration ? '生成中...' : '调整中...') : (isFirstGeneration ? '一键生成' : '调整一下')
   const inputPlaceholder = isFirstGeneration ? '描述你想要的功能，例如：帮我自动计算页面上的上次交易时间和挂牌时间差多久' : '输入调整内容进行调整，例如：请把显示的时间差改为小时格式'
@@ -260,7 +266,7 @@ export default function AssistantPanel() {
             <div id="ai-action-row" style={{ marginTop: '10px', display: 'flex', gap: '8px' }}>
               <button className="ai-action-btn" id="run-script-btn" style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 1, background: '#ff9800', color: 'white' }}
                 onClick={() => handleRunScript()}>运行脚本</button>
-              <button className="ai-action-btn" id="save-to-server-btn" disabled={isSaving} style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 0.5, background: '#4caf50', color: 'white', opacity: (sessionId && !isModifyingScript && !isSaving) ? 1 : 0.5, pointerEvents: (sessionId && !isModifyingScript && !isSaving) ? 'auto' : 'none' }}
+              <button className="ai-action-btn" id="save-to-server-btn" disabled={isSaving} style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 0.5, background: '#4caf50', color: 'white', opacity: (!isModifyingScript && !isSaving) ? 1 : 0.5, pointerEvents: (!isModifyingScript && !isSaving) ? 'auto' : 'none' }}
                 onClick={handleSaveToServer}>{isSaving ? '保存中...' : '保存脚本'}</button>
               <button className="ai-action-btn" id="view-library-btn" style={{ flex: 0.5 }}
                 onClick={() => { setScriptLibraryVisible(!scriptLibraryVisible); if (!scriptLibraryVisible) handleLoadScriptLibrary() }}>
@@ -271,10 +277,12 @@ export default function AssistantPanel() {
               <ScriptLibrary
                 scripts={scriptLibraryScripts}
                 loading={scriptLibraryLoading}
+                totalCount={scriptLibraryTotalCount}
                 onRun={(content) => handleRunScript(content)}
                 onModify={(content, name) => { handleModifyScript(content, name); setScriptLibraryVisible(false) }}
                 isGenerating={isGenerating}
                 hasExisting={!!(currentScript || historyItems.length > 0)}
+                onViewAll={() => { sendOpenOptionsPage() }}
               />
             )}
           </div>

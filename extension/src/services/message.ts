@@ -5,6 +5,11 @@ import type { RequestBody as InjectReq, ResponseBody as InjectRes } from "@/back
 import type { RequestBody as RemoveReq, ResponseBody as RemoveRes } from "@/background/messages/removeNetworkMonitor"
 import type { RequestBody as GetCookiesReq, ResponseBody as GetCookiesRes } from "@/background/messages/getCookies"
 import type { RequestBody as GetStorageReq, ResponseBody as GetStorageRes } from "@/background/messages/getPageStorage"
+import type { RequestBody as GetLocalScriptsReq, ResponseBody as GetLocalScriptsRes } from "@/background/messages/getLocalScripts"
+import type { RequestBody as ReadLocalScriptReq, ResponseBody as ReadLocalScriptRes } from "@/background/messages/readLocalScript"
+import type { RequestBody as CheckFsConfiguredReq, ResponseBody as CheckFsConfiguredRes } from "@/background/messages/checkFsConfigured"
+import type { RequestBody as SaveLocalScriptReq, ResponseBody as SaveLocalScriptRes } from "@/background/messages/saveLocalScript"
+import type { RequestBody as OpenOptionsPageReq, ResponseBody as OpenOptionsPageRes } from "@/background/messages/openOptionsPage"
 import type { ContentMessage } from "@/types/message"
 
 // ── Content → Background (via Plasmo messaging) ──────────────────────
@@ -47,6 +52,38 @@ export function sendGetPageStorage(
   return sendToBackground<GetStorageReq, GetStorageRes>({
     name: "getPageStorage",
     body: { storageType },
+  })
+}
+
+export function sendGetLocalScripts(): Promise<GetLocalScriptsRes> {
+  return sendToBackground<GetLocalScriptsReq, GetLocalScriptsRes>({
+    name: "getLocalScripts",
+  })
+}
+
+export function sendReadLocalScript(filename: string): Promise<ReadLocalScriptRes> {
+  return sendToBackground<ReadLocalScriptReq, ReadLocalScriptRes>({
+    name: "readLocalScript",
+    body: { filename },
+  })
+}
+
+export function sendCheckFsConfigured(): Promise<CheckFsConfiguredRes> {
+  return sendToBackground<CheckFsConfiguredReq, CheckFsConfiguredRes>({
+    name: "checkFsConfigured",
+  })
+}
+
+export function sendSaveLocalScript(filename: string, content: string): Promise<SaveLocalScriptRes> {
+  return sendToBackground<SaveLocalScriptReq, SaveLocalScriptRes>({
+    name: "saveLocalScript",
+    body: { filename, content },
+  })
+}
+
+export function sendOpenOptionsPage(): Promise<OpenOptionsPageRes> {
+  return sendToBackground<OpenOptionsPageReq, OpenOptionsPageRes>({
+    name: "openOptionsPage",
   })
 }
 

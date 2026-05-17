@@ -1,8 +1,13 @@
 import { sendToTab } from '@/services/message'
 import type { TogglePanelMessage } from '@/types/message'
+import { isFsConfigured } from './badge-manager'
 
 export function initScriptExecutor() {
   chrome.action.onClicked.addListener((tab) => {
+    if (!isFsConfigured()) {
+      chrome.runtime.openOptionsPage()
+      return
+    }
     if (tab.id) {
       sendToTab<TogglePanelMessage>(tab.id, { type: 'togglePanel' })
     }

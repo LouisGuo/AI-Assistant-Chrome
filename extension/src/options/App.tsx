@@ -3,6 +3,7 @@ import { useAppState } from './store'
 import { getAllScripts, requestPermission, saveHandleToIDB, selectDirectory } from './filesystem'
 import { generateNewScript } from './us-parser'
 import { uniqueId } from './utils'
+import { sendCheckFsConfigured } from '../services/message'
 import Editor from './components/Editor/Editor'
 import type { CodeMirrorHandle } from './components/Editor/CodeMirror'
 import Sidebar from './components/Sidebar/Sidebar'
@@ -89,6 +90,7 @@ export default function App() {
       setDirPath(handle.name)
       setAuthState('ready')
       await loadScripts(handle)
+      sendCheckFsConfigured().catch(() => {})
     } catch (e: any) {
       dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `Failed to select directory: ${e.message}`, type: 'error' } })
       setAuthState('no-handle')

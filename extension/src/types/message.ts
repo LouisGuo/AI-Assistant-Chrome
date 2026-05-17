@@ -4,6 +4,11 @@ export type { RequestBody as InjectNetworkMonitorRequest, ResponseBody as Inject
 export type { RequestBody as RemoveNetworkMonitorRequest, ResponseBody as RemoveNetworkMonitorResponse } from "@/background/messages/removeNetworkMonitor"
 export type { RequestBody as GetCookiesRequest, ResponseBody as GetCookiesResponse } from "@/background/messages/getCookies"
 export type { RequestBody as GetPageStorageRequest, ResponseBody as GetPageStorageResponse } from "@/background/messages/getPageStorage"
+export type { RequestBody as GetLocalScriptsRequest, ResponseBody as GetLocalScriptsResponse } from "@/background/messages/getLocalScripts"
+export type { RequestBody as ReadLocalScriptRequest, ResponseBody as ReadLocalScriptResponse } from "@/background/messages/readLocalScript"
+export type { RequestBody as CheckFsConfiguredRequest, ResponseBody as CheckFsConfiguredResponse } from "@/background/messages/checkFsConfigured"
+export type { RequestBody as SaveLocalScriptRequest, ResponseBody as SaveLocalScriptResponse } from "@/background/messages/saveLocalScript"
+export type { RequestBody as OpenOptionsPageRequest, ResponseBody as OpenOptionsPageResponse } from "@/background/messages/openOptionsPage"
 
 export type BackgroundMessageName =
   | "updateBadge"
@@ -12,6 +17,11 @@ export type BackgroundMessageName =
   | "removeNetworkMonitor"
   | "getCookies"
   | "getPageStorage"
+  | "getLocalScripts"
+  | "readLocalScript"
+  | "checkFsConfigured"
+  | "saveLocalScript"
+  | "openOptionsPage"
 
 // Background → Content Script messages
 
