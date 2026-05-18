@@ -26,7 +26,7 @@ export default function SidebarItem({ data, onToggle, onClick }: SidebarItemProp
       <div className="item__header">
         <Tag type={data.type} />
         <div className="item__title">{data.name}</div>
-        <Toggle checked={!data.disabled} onClick={onToggle} title={data.disabled ? 'Enable script' : 'Disable script'} />
+        <Toggle checked={!data.disabled} onClick={onToggle} title={data.disabled ? '启用脚本' : '禁用脚本'} />
       </div>
       {description && (
         <div className="item__description" title={showTitle ? data.description : undefined}>

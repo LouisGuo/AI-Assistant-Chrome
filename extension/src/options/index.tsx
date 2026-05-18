@@ -15,7 +15,7 @@ function OptionsIndex() {
   const [state, dispatch] = useReducer(appReducer, initialState)
 
   if (!settings) {
-    return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>Loading...</div>
+    return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>加载中...</div>
   }
 
   return (

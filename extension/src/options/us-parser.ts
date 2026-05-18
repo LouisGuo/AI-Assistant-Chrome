@@ -56,7 +56,7 @@ export function generateNewScript(name: string, type: 'js' | 'css'): string {
     return [
       '// ==UserScript==',
       `// @name        ${name}`,
-      `// @description This is your new script, start writing code`,
+      `// @description 这是你的新脚本，开始编写代码`,
       '// @match       *://*/*',
       '// ==/UserScript==',
       '',
@@ -66,7 +66,7 @@ export function generateNewScript(name: string, type: 'js' | 'css'): string {
     return [
       '/* ==UserStyle== */',
       `// @name        ${name}`,
-      `// @description This is your new style, start writing code`,
+      `// @description 这是你的新样式，开始编写代码`,
       '// @match       *://*/*',
       '/* ==/UserStyle== */',
       '',

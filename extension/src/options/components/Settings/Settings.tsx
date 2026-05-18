@@ -1,13 +1,14 @@
-import { useState } from 'react'
 import { useAppState, type Settings, type SortOrder } from '../../store'
+import Toggle from '../Toggle'
 
-const iconEdit = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`
+const iconClose = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M24 2.417L21.583 0 12 9.583 2.417 0 0 2.417 9.583 12 0 21.583 2.417 24 12 14.417 21.583 24 24 21.583 14.417 12z"/></svg>`
+const iconGear = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><g><path d="M14.604 14.052l1.68-2.904a.424.424 0 00-.096-.54l-1.776-1.392c.036-.264.06-.54.06-.816 0-.276-.024-.552-.06-.828l1.776-1.392a.424.424 0 00.096-.54l-1.68-2.904a.425.425 0 00-.516-.18L12 3.396a6.17 6.17 0 00-1.416-.828l-.312-2.22A.437.437 0 009.852 0h-3.36a.436.436 0 00-.42.36L5.76 2.58a6.436 6.436 0 00-1.416.828l-2.088-.84a.425.425 0 00-.516.18L.06 5.652a.424.424 0 00.096.54l1.776 1.392c-.036.264-.06.54-.06.816 0 .276.024.552.06.828L.156 10.62a.424.424 0 00-.096.54l1.68 2.904c.108.18.324.252.516.18l2.088-.84c.432.336.9.612 1.416.828l.312 2.22a.437.437 0 00.42.348h3.36a.436.436 0 00.42-.36l.312-2.22A6.436 6.436 0 0012 13.392l2.088.84c.192.072.408 0 .516-.18zM8.172 10.8c-1.32 0-2.4-1.08-2.4-2.4 0-1.32 1.08-2.4 2.4-2.4 1.32 0 2.4 1.08 2.4 2.4 0 1.32-1.08 2.4-2.4 2.4zM23.904 20.004l-1.152-.888c.024-.168.048-.348.048-.528 0-.18-.012-.36-.048-.528l1.14-.888a.274.274 0 00.06-.348l-1.08-1.86c-.06-.12-.204-.156-.336-.12l-1.332.54a3.621 3.621 0 00-.912-.528l-.204-1.416a.259.259 0 00-.252-.24h-2.148c-.132 0-.252.096-.264.228l-.204 1.416a4.303 4.303 0 00-.912.528l-1.332-.54a.276.276 0 00-.336.12l-1.08 1.86c-.06.12-.048.264.06.348l1.14.888a3.774 3.774 0 000 1.056l-1.14.888a.274.274 0 00-.06.348l1.08 1.86c.06.12.204.156.336.12l1.332-.54c.276.216.576.396.912.528l.204 1.416a.27.27 0 00.264.228h2.148c.132 0 .252-.096.264-.228l.204-1.416c.324-.144.636-.312.9-.528l1.344.54c.12.048.264 0 .336-.12l1.08-1.86c.072-.108.036-.252-.06-.336zm-5.148.192a1.62 1.62 0 11.002-3.242 1.62 1.62 0 01-.002 3.242z"></path></g></svg>`
 
 const sortOptions: { value: SortOrder; label: string }[] = [
-  { value: 'nameAsc', label: 'Name A-Z' },
-  { value: 'nameDesc', label: 'Name Z-A' },
-  { value: 'lastModifiedAsc', label: 'Oldest first' },
-  { value: 'lastModifiedDesc', label: 'Newest first' },
+  { value: 'nameAsc', label: '名称 A-Z' },
+  { value: 'nameDesc', label: '名称 Z-A' },
+  { value: 'lastModifiedAsc', label: '最旧优先' },
+  { value: 'lastModifiedDesc', label: '最新优先' },
 ]
 
 interface SettingsProps {
@@ -25,111 +26,79 @@ export default function Settings({ closeHandler, onSelectDirectory, dirPath }: S
   }
 
   return (
-    <div className="settings_box">
-      <div className="section">
-        <div className="section_header"><div className="name">Editor</div></div>
-        {renderSelect('Sort order', 'editor_list_sort', s.editor_list_sort, sortOptions, 'How to sort scripts in the sidebar', updateSetting)}
-        {renderToggle('Show descriptions', 'editor_list_descriptions', s.editor_list_descriptions, 'Display script descriptions in the sidebar', updateSetting)}
-        {renderToggle('Auto-close brackets', 'editor_autoCloseBrackets', s.editor_autoCloseBrackets, 'Automatically close brackets when typing', updateSetting)}
-        {renderToggle('JS lint', 'editor_javascriptLint', s.editor_javascriptLint, 'Enable JavaScript linting in the editor', updateSetting)}
-        {renderToggle('Show whitespace', 'editor_showWhitespace', s.editor_showWhitespace, 'Display whitespace characters in the editor', updateSetting)}
-        {renderSelect('Tab size', 'editor_tabSize', String(s.editor_tabSize), [
-          { value: '2', label: '2' },
-          { value: '4', label: '4' },
-        ], 'Number of spaces per tab', updateSetting, Number)}
-      </div>
-
-      <div className="section">
-        <div className="section_header"><div className="name">General</div></div>
-        <div className="section_row">
-          <div className="row_grid">
-            <div className="name">Script folder</div>
-            <div className="desc">Local directory for your scripts</div>
-            <div className="action1">
-              <button className="settings-btn" onClick={onSelectDirectory}>
-                {dirPath ? 'Change folder' : 'Select folder'}
-              </button>
-            </div>
+    <div className="modal__settings">
+      <div className="modal__section">
+        <div className="modal__title">
+          <div>通用</div>
+          <button className="modal__close-btn" onClick={closeHandler} dangerouslySetInnerHTML={{ __html: iconClose }} />
+        </div>
+        <div className="modal__row saveLocation">
+          <div className="modal__row-label">脚本文件夹</div>
+          <div className="modal__row-path" title={dirPath || '未选择文件夹'}>
+            {dirPath || '未选择文件夹'}
           </div>
-          {dirPath && (
-            <button className="link" title={dirPath} style={{ fontSize: '0.875rem', color: 'var(--color-blue)', background: 'none', border: 'none', cursor: 'pointer', textDecoration: 'underline', marginTop: '0.25rem' }}>
-              {dirPath}
-            </button>
-          )}
+          <button className="modal__icon-btn" onClick={onSelectDirectory} title={dirPath ? '更改文件夹' : '选择文件夹'} dangerouslySetInnerHTML={{ __html: iconGear }} />
         </div>
-        {renderSelect('Theme mode', 'theme_mode', s.theme_mode, [
-          { value: 'auto', label: 'Auto' },
-          { value: 'light', label: 'Light' },
-          { value: 'dark', label: 'Dark' },
-        ], 'Choose the application theme', updateSetting)}
-      </div>
-
-      <div className="section">
-        <div className="section_header"><div className="name">About</div></div>
-        <div className="section_row">
-          <article>
-            <p>Prompt Monkey Script Manager</p>
-            <p>
-              Manage your userscripts with a local file system.
-            </p>
-          </article>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function renderToggle(
-  label: string,
-  key: string,
-  value: boolean,
-  desc: string,
-  update: <K extends keyof Settings>(key: K, value: Settings[K]) => void
-) {
-  return (
-    <div className="section_row">
-      <div className="row_grid">
-        <div className="name">{label}</div>
-        <div className="desc">{desc}</div>
-        <div className="action1">
-          <button
-            className="toggle"
-            aria-pressed={value}
-            aria-label="toggle"
-            onClick={() => update(key as keyof Settings, !value)}
-          >
-            <span />
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
-
-function renderSelect(
-  label: string,
-  key: string,
-  value: string,
-  options: { value: string; label: string }[],
-  desc: string,
-  update: <K extends keyof Settings>(key: K, value: Settings[K]) => void,
-  transform?: (v: string) => any
-) {
-  return (
-    <div className="section_row">
-      <div className="row_grid">
-        <div className="name">{label}</div>
-        <div className="desc">{desc}</div>
-        <div className="action1">
+        <div className="modal__row">
+          <div className="modal__row-label">主题模式</div>
           <select
-            value={value}
-            onChange={(e) => update(key as keyof Settings, transform ? transform(e.target.value) : e.target.value)}
+            value={s.theme_mode}
+            onChange={(e) => updateSetting('theme_mode', e.target.value)}
           >
-            {options.map(opt => (
+            <option value="auto">自动</option>
+            <option value="light">浅色</option>
+            <option value="dark">深色</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="modal__section">
+        <div className="modal__title"><div>编辑器</div></div>
+        <div className="modal__row">
+          <div className="modal__row-label">排序方式</div>
+          <select
+            value={s.editor_list_sort}
+            onChange={(e) => updateSetting('editor_list_sort', e.target.value as SortOrder)}
+          >
+            {sortOptions.map(opt => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </select>
         </div>
+        <div className="modal__row">
+          <div className="modal__row-label">显示描述</div>
+          <Toggle checked={s.editor_list_descriptions} onClick={() => updateSetting('editor_list_descriptions', !s.editor_list_descriptions)} />
+        </div>
+        <div className="modal__row">
+          <div className="modal__row-label">自动闭合括号</div>
+          <Toggle checked={s.editor_autoCloseBrackets} onClick={() => updateSetting('editor_autoCloseBrackets', !s.editor_autoCloseBrackets)} />
+        </div>
+        <div className="modal__row">
+          <div className="modal__row-label">JS 代码检查</div>
+          <Toggle checked={s.editor_javascriptLint} onClick={() => updateSetting('editor_javascriptLint', !s.editor_javascriptLint)} />
+        </div>
+        <div className="modal__row">
+          <div className="modal__row-label">显示空白字符</div>
+          <Toggle checked={s.editor_showWhitespace} onClick={() => updateSetting('editor_showWhitespace', !s.editor_showWhitespace)} />
+        </div>
+        <div className="modal__row">
+          <div className="modal__row-label">制表符大小</div>
+          <select
+            value={String(s.editor_tabSize)}
+            onChange={(e) => updateSetting('editor_tabSize', Number(e.target.value))}
+          >
+            <option value="2">2</option>
+            <option value="4">4</option>
+          </select>
+        </div>
+      </div>
+
+      <div className="modal__section">
+        <div className="modal__title"><div>关于</div></div>
+        <p className="modal__about">
+          Prompt Monkey 脚本管理器<br /><br />
+          使用本地文件系统管理你的用户脚本。
+        </p>
       </div>
     </div>
   )

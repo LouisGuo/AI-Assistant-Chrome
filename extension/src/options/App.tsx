@@ -59,10 +59,10 @@ export default function App() {
         setAuthState('ready')
         await loadScripts(state.dirHandle)
       } else {
-        dispatch({ type: 'ADD_NOTIFICATION', notification: { message: 'Permission denied', type: 'error' } })
+        dispatch({ type: 'ADD_NOTIFICATION', notification: { message: '权限被拒绝', type: 'error' } })
       }
     } catch (e: any) {
-      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `Authorization failed: ${e.message}`, type: 'error' } })
+      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `授权失败: ${e.message}`, type: 'error' } })
     }
   }
 
@@ -92,14 +92,17 @@ export default function App() {
       await loadScripts(handle)
       sendCheckFsConfigured().catch(() => {})
     } catch (e: any) {
-      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `Failed to select directory: ${e.message}`, type: 'error' } })
-      setAuthState('no-handle')
+      if (e.name === 'AbortError') return
+      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `选择目录失败: ${e.message}`, type: 'error' } })
+      if (authState === 'no-handle') {
+        setAuthState('no-handle')
+      }
     }
   }
 
   const handleNewItem = (type: 'js' | 'css') => {
     if (codeChanged) {
-      if (!window.confirm('You have unsaved changes which will be lost if you continue. Are you sure?')) return
+      if (!window.confirm('你有未保存的更改，继续将会丢失。确定吗？')) return
     }
     const temp = state.items.find(i => i.temp)
     if (temp) {
@@ -115,7 +118,7 @@ export default function App() {
     const newItem = {
       filename,
       name,
-      description: 'This is your new script, start writing code',
+      description: '这是你的新脚本，开始编写代码',
       type: type as 'js' | 'css',
       disabled: false,
       active: true,
@@ -161,7 +164,7 @@ export default function App() {
     return (
       <div className="initializer">
         <img src={iconUrl} alt="Prompt Monkey" className="initializer-logo" />
-        <span>Initializing app...</span>
+        <span>正在初始化应用...</span>
         {isLoading && <Loader />}
       </div>
     )
@@ -171,13 +174,13 @@ export default function App() {
     return (
       <div className="initializer">
         <img src={iconUrl} alt="Prompt Monkey" className="initializer-logo" />
-        <h2>Prompt Monkey Script Manager</h2>
-        <p>Select a local folder to manage your scripts</p>
+        <h2>Prompt Monkey 脚本管理器</h2>
+        <p>选择一个本地文件夹来管理你的脚本</p>
         <button className="initializer-btn" onClick={handleSelectDirectory}>
-          📂 Choose Script Folder
+          📂 选择脚本文件夹
         </button>
         <p className="initializer-hint">
-          .user.js and .user.css files in the folder will appear in the script list
+          文件夹中的 .user.js 和 .user.css 文件将显示在脚本列表中
         </p>
       </div>
     )
@@ -187,13 +190,13 @@ export default function App() {
     return (
       <div className="initializer">
         <img src={iconUrl} alt="Prompt Monkey" className="initializer-logo" />
-        <h2>Prompt Monkey Script Manager</h2>
-        <p>Need to reauthorize access to the script folder</p>
+        <h2>Prompt Monkey 脚本管理器</h2>
+        <p>需要重新授权访问脚本文件夹</p>
         <button className="initializer-btn" onClick={handleReauthorize}>
-          🔓 Reauthorize
+          🔓 重新授权
         </button>
         <button className="initializer-btn-secondary" onClick={handleSelectDirectory}>
-          Choose a different folder
+          选择其他文件夹
         </button>
       </div>
     )
@@ -203,10 +206,10 @@ export default function App() {
     return (
       <div className="initializer">
         <img src={iconUrl} alt="Prompt Monkey" className="initializer-logo" />
-        <h2>Prompt Monkey Script Manager</h2>
-        <p>Failed to initialize. Please select a folder.</p>
+        <h2>Prompt Monkey 脚本管理器</h2>
+        <p>初始化失败。请选择一个文件夹。</p>
         <button className="initializer-btn" onClick={handleSelectDirectory}>
-          📂 Choose Script Folder
+          📂 选择脚本文件夹
         </button>
       </div>
     )

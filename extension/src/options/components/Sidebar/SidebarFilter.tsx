@@ -6,10 +6,10 @@ const iconSort = `<svg viewBox="0 0 24 16"><path d="M0 16h8v-2.667H0V16zM0 0v2.6
 const iconClear = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`
 
 const sortOptions: { value: SortOrder; label: string }[] = [
-  { value: 'nameAsc', label: 'Name A-Z' },
-  { value: 'nameDesc', label: 'Name Z-A' },
-  { value: 'lastModifiedAsc', label: 'Oldest first' },
-  { value: 'lastModifiedDesc', label: 'Newest first' },
+  { value: 'nameAsc', label: '名称 A-Z' },
+  { value: 'nameDesc', label: '名称 Z-A' },
+  { value: 'lastModifiedAsc', label: '最旧优先' },
+  { value: 'lastModifiedDesc', label: '最新优先' },
 ]
 
 interface SidebarFilterProps {
@@ -38,7 +38,7 @@ export default function SidebarFilter({ disabled }: SidebarFilterProps) {
   return (
     <div className="filter">
       <div className="filter-input-wrap">
-        <Dropdown icon={iconSort} title="Sort order" disabled={disabled}>
+        <Dropdown icon={iconSort} title="排序方式" disabled={disabled}>
           {sortOptions.map(opt => (
             <li key={opt.value}>
               <button
@@ -52,7 +52,7 @@ export default function SidebarFilter({ disabled }: SidebarFilterProps) {
         </Dropdown>
         <input
           type="text"
-          placeholder="Search and filter here..."
+          placeholder="搜索和过滤..."
           autoCapitalize="off"
           autoComplete="off"
           spellCheck={false}
@@ -66,7 +66,7 @@ export default function SidebarFilter({ disabled }: SidebarFilterProps) {
             className="filter-clear"
             onClick={() => handleQueryChange('')}
             disabled={disabled}
-            title="Clear"
+            title="清除"
             dangerouslySetInnerHTML={{ __html: iconClear }}
           />
         )}

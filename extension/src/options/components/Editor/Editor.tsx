@@ -96,10 +96,10 @@ export default function Editor({ onCodeChange, cmRef }: EditorProps) {
       setSaveDisabled(true)
       onCodeChange(false)
 
-      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `Saved ${newFilename}`, type: 'info' } })
+      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `已保存 ${newFilename}`, type: 'info' } })
       sendCheckFsConfigured().catch(() => {})
     } catch (e: any) {
-      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `Save failed: ${e.message}`, type: 'error' } })
+      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `保存失败: ${e.message}`, type: 'error' } })
     } finally {
       dispatch({ type: 'REMOVE_STATE_FLAG', flag: 'saving' })
     }
@@ -123,7 +123,7 @@ export default function Editor({ onCodeChange, cmRef }: EditorProps) {
 
   const handleTrash = useCallback(async () => {
     if (!activeItem || !state.dirHandle) return
-    if (!window.confirm('Are you sure you want to trash this file?')) return
+    if (!window.confirm('确定要删除此文件吗？')) return
 
     dispatch({ type: 'ADD_STATE_FLAG', flag: 'saving' })
     try {
@@ -133,9 +133,9 @@ export default function Editor({ onCodeChange, cmRef }: EditorProps) {
       }
       const idx = state.items.indexOf(activeItem)
       dispatch({ type: 'REMOVE_ITEM', index: idx })
-      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `Trashed ${activeItem.filename}`, type: 'info' } })
+      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `已删除 ${activeItem.filename}`, type: 'info' } })
     } catch (e: any) {
-      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `Delete failed: ${e.message}`, type: 'error' } })
+      dispatch({ type: 'ADD_NOTIFICATION', notification: { message: `删除失败: ${e.message}`, type: 'error' } })
     } finally {
       dispatch({ type: 'REMOVE_STATE_FLAG', flag: 'saving' })
     }
@@ -144,7 +144,7 @@ export default function Editor({ onCodeChange, cmRef }: EditorProps) {
   if (!activeItem) {
     return (
       <div className="editor">
-        <div className="editor__empty">No Item Selected</div>
+        <div className="editor__empty">未选择项目</div>
       </div>
     )
   }
@@ -157,13 +157,13 @@ export default function Editor({ onCodeChange, cmRef }: EditorProps) {
 
   let statusText: React.ReactNode
   if (state.stateFlags.has('saving')) {
-    statusText = 'Saving...'
+    statusText = '正在保存...'
   } else if (temp) {
-    statusText = 'Ready for code!'
+    statusText = '准备编写代码！'
   } else if (remote) {
-    statusText = <>Code was <span className="info" title={remote}>remotely fetched</span>, check carefully before saving!</>
+    statusText = <>代码为<span className="info" title={remote}>远程获取</span>，保存前请仔细检查！</>
   } else {
-    statusText = `Last modified: ${lastModified}`
+    statusText = `最后修改: ${lastModified}`
   }
 
   return (
@@ -179,9 +179,9 @@ export default function Editor({ onCodeChange, cmRef }: EditorProps) {
           </div>
         </div>
         <div className="editor__header__buttons">
-          <IconButton icon={iconSync} onClick={() => {}} title="Check for updates" disabled={disabled || !activeItem.canUpdate} />
-          <IconButton icon={iconDownload} onClick={handleDownload} title="Download file" disabled={disabled} />
-          <IconButton icon={iconTrash} onClick={handleTrash} title="Trash file" disabled={disabled} />
+          <IconButton icon={iconSync} onClick={() => {}} title="检查更新" disabled={disabled || !activeItem.canUpdate} />
+          <IconButton icon={iconDownload} onClick={handleDownload} title="下载文件" disabled={disabled} />
+          <IconButton icon={iconTrash} onClick={handleTrash} title="删除文件" disabled={disabled} />
         </div>
       </div>
       <div className="editor__code">
@@ -197,8 +197,8 @@ export default function Editor({ onCodeChange, cmRef }: EditorProps) {
         />
       </div>
       <div className="editor__footer">
-        <button onClick={handleDiscard} disabled={disabled || discardDisabled}>Discard</button>
-        <button onClick={handleSave} disabled={disabled || saveDisabled}>Save</button>
+        <button onClick={handleDiscard} disabled={disabled || discardDisabled}>放弃</button>
+        <button onClick={handleSave} disabled={disabled || saveDisabled}>保存</button>
       </div>
     </div>
   )

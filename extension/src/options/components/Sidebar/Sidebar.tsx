@@ -67,12 +67,12 @@ export default function Sidebar({ onNewItem, onOpenSettings, style }: SidebarPro
         <IconButton
           icon={iconSettings}
           onClick={onOpenSettings}
-          title="Open settings"
+          title="打开设置"
           disabled={disabled}
         />
-        <Dropdown icon={iconPlus} title="New item" disabled={disabled}>
-          <li><button onClick={() => onNewItem('js')}>New JS</button></li>
-          <li><button onClick={() => onNewItem('css')}>New CSS</button></li>
+        <Dropdown icon={iconPlus} title="新建项目" disabled={disabled}>
+          <li><button onClick={() => onNewItem('js')}>新建 JS</button></li>
+          <li><button onClick={() => onNewItem('css')}>新建 CSS</button></li>
         </Dropdown>
       </div>
       <div className="sidebar__body">
@@ -86,7 +86,7 @@ export default function Sidebar({ onNewItem, onOpenSettings, style }: SidebarPro
         ))}
       </div>
       <div className="sidebar__count">
-        {countVisible} Item{countVisible !== 1 ? 's' : ''}
+        {countVisible} 个项目
       </div>
     </div>
   )

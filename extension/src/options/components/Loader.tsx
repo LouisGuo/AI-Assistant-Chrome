@@ -14,7 +14,7 @@ export default function Loader() {
           />
         </path>
       </svg>
-      <div>Loading...</div>
+      <div>加载中...</div>
     </div>
   )
 }
