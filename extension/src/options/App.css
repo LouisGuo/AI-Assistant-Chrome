@@ -152,13 +152,17 @@ body {
   margin: 0 0 0.5rem;
 }
 
-.initializer-hint {
+.initializer .initializer-hint {
   color: var(--text-color-disabled);
   font-family: var(--font-family);
   font-size: var(--font-size-small);
   line-height: var(--line-height-small);
-  max-width: 20rem;
+  max-width: none;
   text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 1.5rem 0 0;
 }
 
 .initializer-btn {

@@ -184,7 +184,6 @@ export default function App() {
       <div className="initializer">
         <img src={iconUrl} alt="Prompt Monkey" className="initializer-logo" />
         <h2>Prompt Monkey 脚本管理器</h2>
-        <p>选择一个本地文件夹来管理你的脚本</p>
         <button className="initializer-btn" onClick={handleSelectDirectory}>
           📂 选择脚本文件夹
         </button>
