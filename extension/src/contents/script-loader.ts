@@ -88,6 +88,7 @@ async function executeMatchingScripts(
     if (executedUrls[key]) continue
 
     if (!shouldRunScript(script.content, currentUrl)) continue
+    if (/\/\/\s*@disabled\s+true/i.test(script.content)) continue
 
     try {
       await sendExecuteInMainWorld(stripUserScriptMetadata(script.content))

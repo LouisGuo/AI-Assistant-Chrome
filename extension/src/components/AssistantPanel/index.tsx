@@ -52,7 +52,7 @@ export default function AssistantPanel() {
   const [notification, setNotification] = useState<string | null>(null)
   const [storageData, setStorageData] = useState<StorageData>({ cookies: [], localStorage: [], sessionStorage: [] })
   const [showNetworkDialog, setShowNetworkDialog] = useState(false)
-  const [scriptLibraryScripts, setScriptLibraryScripts] = useState<Array<{ name: string; path: string; content: string; isActive: boolean }>>([])
+  const [scriptLibraryScripts, setScriptLibraryScripts] = useState<Array<{ name: string; path: string; content: string; isActive: boolean; disabled: boolean }>>([])
   const [scriptLibraryTotalCount, setScriptLibraryTotalCount] = useState(0)
   const [scriptLibraryLoading, setScriptLibraryLoading] = useState(false)
   const [isModifyingScript, setIsModifyingScript] = useState(false)
@@ -178,12 +178,13 @@ export default function AssistantPanel() {
     try {
       const allScripts = await loadScriptCache()
       const currentUrl = window.location.href
-      const scriptData: Array<{ name: string; path: string; content: string; isActive: boolean }> = []
+      const scriptData: Array<{ name: string; path: string; content: string; isActive: boolean; disabled: boolean }> = []
 
       for (const script of allScripts) {
         const isActive = shouldRunScript(script.content, currentUrl)
         if (!isActive) continue
-        scriptData.push({ name: script.name, path: script.name, content: script.content, isActive })
+        const disabled = /\/\/\s*@disabled\s+true/i.test(script.content)
+        scriptData.push({ name: script.name, path: script.name, content: script.content, isActive, disabled })
       }
       setScriptLibraryScripts(scriptData)
       setScriptLibraryTotalCount(allScripts.length)

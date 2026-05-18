@@ -30,13 +30,13 @@ export default function Sidebar({ onNewItem, onOpenSettings, style }: SidebarPro
     if (item.temp || !state.dirHandle) return
     const newDisabled = !item.disabled
     const newContent = newDisabled
-      ? item.content.replace(/\/\/\s*@disabled\s+\S+\s*\n?/i, '')
-      : item.content.includes('// @disabled')
+      ? item.content.includes('// @disabled')
         ? item.content.replace(/\/\/\s*@disabled\s+\S+/i, '// @disabled true')
         : item.content.replace(
             /(\/\/\s*==UserScript==\s*\n)/,
             '$1// @disabled true\n'
           )
+      : item.content.replace(/\/\/\s*@disabled\s+\S+\s*\n?/i, '')
     dispatch({
       type: 'UPDATE_ITEM',
       index: state.items.indexOf(item),

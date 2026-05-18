@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { escapeHtml } from '@/utils/escape'
 
 interface ScriptLibraryProps {
-  scripts: Array<{ name: string; path: string; content: string; isActive: boolean }>
+  scripts: Array<{ name: string; path: string; content: string; isActive: boolean; disabled: boolean }>
   loading: boolean
   onRun: (content: string) => void
   onModify: (content: string, name: string) => void
@@ -47,8 +47,8 @@ export default function ScriptLibrary({ scripts, loading, onRun, onModify, isGen
             <div key={idx} className="script-item" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', cursor: 'pointer' }}
               onClick={(e) => { if ((e.target as HTMLElement).closest('.script-item-btn')) return; setViewScript({ path: script.path, content: script.content }) }}>
               <div className="script-item-name" style={{ display: 'flex', alignItems: 'center', minWidth: 0, flex: 1 }}>
-                <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: script.isActive ? '#4caf50' : '#ccc', marginRight: '4px', flexShrink: 0 }}
-                  title={script.isActive ? '当前网站启用' : '当前网站未启用'} />
+                <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: script.disabled ? '#ccc' : '#4caf50', marginRight: '4px', flexShrink: 0 }}
+                  title={script.disabled ? '已禁用' : '已启用'} />
                 <svg width="14" height="14" viewBox="0 0 14 14" style={{ flexShrink: 0, marginRight: '4px' }}>
                   <rect x="1" y="1" width="12" height="12" rx="2" fill="#f7df1e"/>
                   <text x="7" y="10.5" textAnchor="middle" fontSize="8" fontWeight="700" fontFamily="monospace" fill="#000">JS</text>
