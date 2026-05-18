@@ -29,6 +29,15 @@ export default function App() {
     initApp()
   }, [])
 
+  useEffect(() => {
+    const mode = state.settings.theme_mode
+    if (mode === 'auto') {
+      document.documentElement.removeAttribute('data-theme')
+    } else {
+      document.documentElement.setAttribute('data-theme', mode)
+    }
+  }, [state.settings.theme_mode])
+
   const initApp = async () => {
     const { loadSavedHandle } = await import('./filesystem')
     const handle = await loadSavedHandle()
