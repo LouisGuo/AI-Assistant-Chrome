@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import unicodedata
 from collections import defaultdict
 from pathlib import Path
 
@@ -38,6 +39,26 @@ CODE_NO_EXT = {
 def is_env_file(name: str) -> bool:
     """判断是否为 .env 系列文件"""
     return name.startswith(".env")
+
+
+def display_width(s: str) -> int:
+    """计算字符串的终端显示宽度（CJK 字符占 2 列）"""
+    w = 0
+    for ch in s:
+        w += 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+    return w
+
+
+def pad_to_width(s: str, width: int, align: str = "left") -> str:
+    """按显示宽度补齐字符串"""
+    cur = display_width(s)
+    padding = max(0, width - cur)
+    if align == "left":
+        return s + " " * padding
+    elif align == "right":
+        return " " * padding + s
+    else:
+        raise ValueError(f"Unknown align: {align}")
 
 
 def classify_ext(filepath: Path) -> str | None:
@@ -98,6 +119,9 @@ def main():
         if not filepath.is_file():
             continue
 
+        if filepath.name == "package-lock.json":
+            continue
+
         ext = classify_ext(filepath)
         if ext is None:
             continue
@@ -114,15 +138,21 @@ def main():
     total_files = sum(s["count"] for s in ext_stats.values())
     total_lines = sum(s["lines"] for s in ext_stats.values())
 
-    print(f"\n{'类型':<18} {'文件数':>8} {'行数':>10}  {'占比':>6}")
+    col1_w, col2_w, col3_w, col4_w = 18, 8, 10, 6
+
+    print()
+    print(f"{pad_to_width('类型', col1_w)} {pad_to_width('文件数', col2_w, 'right')} {pad_to_width('行数', col3_w, 'right')}  {pad_to_width('占比', col4_w)}")
     print("-" * 48)
 
     for ext, stats in sorted_stats:
         pct = stats["lines"] / total_lines * 100 if total_lines else 0
-        print(f"{ext:<18} {stats['count']:>8} {stats['lines']:>10,}  {pct:>5.1f}%")
+        lines_fmt = f'{stats["lines"]:,}'
+        pct_fmt = f"{pct:>5.1f}%"
+        print(f"{pad_to_width(ext, col1_w)} {pad_to_width(str(stats['count']), col2_w, 'right')} {pad_to_width(lines_fmt, col3_w, 'right')}  {pad_to_width(pct_fmt, col4_w)}")
 
     print("-" * 48)
-    print(f"{'合计':<18} {total_files:>8} {total_lines:>10,}")
+    total_lines_fmt = f"{total_lines:,}"
+    print(f"{pad_to_width('合计', col1_w)} {pad_to_width(str(total_files), col2_w, 'right')} {pad_to_width(total_lines_fmt, col3_w, 'right')}")
 
 
 if __name__ == "__main__":
