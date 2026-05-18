@@ -67,7 +67,7 @@ export default function AssistantPanel() {
   }, [outputText])
 
   const { refMarkersRef, createRefMarker, removeRefMarker } = useRefMarkers()
-  const { elementPickerActive, setElementPickerActive, highlightedElement, elementPanelEl, showElementPanel, setShowElementPanel } = useElementPicker(() => { setViewDomBtnState(0) })
+  const { elementPickerActive, setElementPickerActive, highlightedElement, highlightedSelector, elementPanelEl, showElementPanel, setShowElementPanel } = useElementPicker(() => { setViewDomBtnState(0) })
 
   useMessageListener('togglePanel', useCallback(() => {
     setIsPanelVisible(prev => !prev)
@@ -87,7 +87,7 @@ export default function AssistantPanel() {
     setRefs(prev => prev.filter(r => r.refId !== refId))
   }, [removeRefMarker])
 
-  const { startNetworkMonitoring, addNetworkRefToInput, loadStorageData } = useNetworkMonitor(
+  const { startNetworkMonitoring, addNetworkRefToInput, loadStorageData, networkRequestCount } = useNetworkMonitor(
     setCollectedNetworkRequests, setNetworkMonitorCleanup, addRef, storageData, showNotificationMsg
   )
 
@@ -196,6 +196,7 @@ export default function AssistantPanel() {
   const inputPlaceholder = isFirstGeneration ? '描述你想要的功能，例如：帮我自动计算页面上的上次交易时间和挂牌时间差多久' : '输入调整内容进行调整，例如：请把显示的时间差改为小时格式'
 
   const viewDomBtnStateLabel = viewDomBtnState === 1 ? '选择中' : viewDomBtnState === 2 ? '监听中' : ''
+  const viewDomBtnStateSuffix = viewDomBtnState === 1 ? highlightedSelector : viewDomBtnState === 2 && networkRequestCount > 0 ? `${networkRequestCount}` : ''
 
   return (
     <>
@@ -236,7 +237,12 @@ export default function AssistantPanel() {
                     <path fill="currentColor" d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
                   )}
                 </svg>
-                {viewDomBtnStateLabel && <span className="btn-state-label" style={{ position: 'absolute', bottom: '-16px', left: '50%', transform: 'translateX(-50%)', fontSize: '9px', whiteSpace: 'nowrap', color: '#666', pointerEvents: 'none' }}>{viewDomBtnStateLabel}</span>}
+                {viewDomBtnStateLabel && (
+                  <span className="btn-state-label" style={{ position: 'absolute', bottom: '-16px', left: '50%', transform: 'translateX(-50%)', fontSize: '9px', color: '#666', pointerEvents: 'none', lineHeight: 1.2, whiteSpace: 'nowrap' }}>
+                    {viewDomBtnStateLabel}
+                    {viewDomBtnStateSuffix && <span style={{ position: 'absolute', left: 'calc(100% + 4px)', top: 0 }}>{viewDomBtnStateSuffix}</span>}
+                  </span>
+                )}
               </button>
               <button id="ai-generate-btn" disabled={isGenerating} onClick={handleGenerate}>{generateBtnText}</button>
             </div>

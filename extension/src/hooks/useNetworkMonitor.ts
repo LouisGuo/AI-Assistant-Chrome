@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { sendGetCookies, sendGetPageStorage, sendInjectNetworkMonitor, sendRemoveNetworkMonitor } from '@/services/message'
 import { useMessageListener } from '@/services/message-hooks'
 import type { NetworkRequest } from '@/types/network'
@@ -13,6 +13,7 @@ export function useNetworkMonitor(
   storageData: StorageData,
   showNotificationMsg: (msg: string) => void,
 ) {
+  const [networkRequestCount, setNetworkRequestCount] = useState(0)
   const collectedRequestsRef = useRef<NetworkRequest[]>([])
   const requestIdMapRef = useRef<Map<string, number>>(new Map())
   const perfDataMapRef = useRef<Map<string, { size: number; duration: number; resourceType: string }>>(new Map())
@@ -55,7 +56,7 @@ export function useNetworkMonitor(
       if (existingIdx >= 0) { requestIdMap.set(data.id, existingIdx); return }
       const pendingPerf = perfDataMap.get(data.url)
       if (pendingPerf) { if (pendingPerf.size > 0) data.size = pendingPerf.size; if (pendingPerf.duration > 0) data.duration = pendingPerf.duration; perfDataMap.delete(data.url) }
-      requestIdMap.set(data.id, requests.length); requests.push(data)
+      requestIdMap.set(data.id, requests.length); requests.push(data); setNetworkRequestCount(prev => prev + 1)
     } else if (phase === 'res') {
       const idx = requestIdMap.get(data.id)
       if (idx !== undefined && requests[idx]) { if (data.size > 0 && (!requests[idx].size || requests[idx].size === 0)) requests[idx].size = data.size; if (data.duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) requests[idx].duration = data.duration; Object.assign(requests[idx], data) }
@@ -72,6 +73,7 @@ export function useNetworkMonitor(
     collectedRequestsRef.current = requests
     requestIdMapRef.current = requestIdMap
     perfDataMapRef.current = perfDataMap
+    setNetworkRequestCount(0)
 
     const onMessage = (e: MessageEvent) => {
       if (!e.data || !e.data.__aiNet) return
@@ -84,7 +86,7 @@ export function useNetworkMonitor(
         requestIdMap.set(detail.id, requests.length)
         const pendingPerf = perfDataMap.get(detail.url)
         if (pendingPerf) { if (pendingPerf.size > 0) detail.size = pendingPerf.size; if (pendingPerf.duration > 0) detail.duration = pendingPerf.duration; perfDataMap.delete(detail.url) }
-        requests.push(detail)
+        requests.push(detail); setNetworkRequestCount(prev => prev + 1)
       } else if (type === 'res') {
         const idx = requestIdMap.get(detail.id)
         if (idx !== undefined && requests[idx]) { Object.assign(requests[idx], detail) }
@@ -103,7 +105,7 @@ export function useNetworkMonitor(
           if (perf.size > 0 && (!requests[idx].size || requests[idx].size === 0)) requests[idx].size = perf.size
           if (perf.duration > 0 && (!requests[idx].duration || requests[idx].duration === 0)) requests[idx].duration = perf.duration
         } else {
-          requests.push({ id: 'perf_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6), type: 'resource', method: 'GET', url, reqHeaders: {}, reqBody: null, status: 200, resHeaders: {}, resBody: null, pending: false, timestamp: Date.now(), resourceType: perf.resourceType || 'Other', size: perf.size || 0, duration: perf.duration || 0 })
+          requests.push({ id: 'perf_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6), type: 'resource', method: 'GET', url, reqHeaders: {}, reqBody: null, status: 200, resHeaders: {}, resBody: null, pending: false, timestamp: Date.now(), resourceType: perf.resourceType || 'Other', size: perf.size || 0, duration: perf.duration || 0 }); setNetworkRequestCount(prev => prev + 1)
         }
       })
       perfDataMap.clear()
@@ -161,5 +163,5 @@ export function useNetworkMonitor(
     return data
   }, [])
 
-  return { startNetworkMonitoring, addNetworkRefToInput, loadStorageData }
+  return { startNetworkMonitoring, addNetworkRefToInput, loadStorageData, networkRequestCount }
 }

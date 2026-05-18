@@ -147,7 +147,7 @@ export default function NetworkRequestsDialog({ requests, storageData, onClose, 
             <button key={tab.key} className={`ai-net-tab ${activeTab === tab.key ? 'active' : ''}`}
               style={(counts[tab.key] || 0) === 0 ? { opacity: 0.5 } : {}}
               onClick={() => { setActiveTab(tab.key); setSelectedIdx(-1); setDetailOpen(false) }}>
-              {tab.label}<span className="ai-net-tab-count">{counts[tab.key] || 0}</span>
+              {tab.label}{(counts[tab.key] || 0) > 0 && <span className="ai-net-tab-count">{counts[tab.key]}</span>}
             </button>
           ))}
         </div>

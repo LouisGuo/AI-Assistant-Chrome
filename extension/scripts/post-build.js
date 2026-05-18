@@ -1,7 +1,8 @@
 const fs = require('fs')
 const path = require('path')
 
-const buildDirs = fs.readdirSync(path.join(__dirname, '..', 'build')).filter(d => d.startsWith('chrome-'))
+const buildRoot = path.join(__dirname, '..', 'build')
+const buildDirs = fs.readdirSync(buildRoot).filter(d => d.startsWith('chrome-') && fs.statSync(path.join(buildRoot, d)).isDirectory())
 
 for (const dir of buildDirs) {
   const buildPath = path.join(__dirname, '..', 'build', dir)

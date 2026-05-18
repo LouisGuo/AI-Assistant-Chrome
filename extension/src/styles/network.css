@@ -43,6 +43,23 @@
   overflow-x: auto;
 }
 
+.ai-net-tabs::-webkit-scrollbar {
+  height: 3px;
+}
+
+.ai-net-tabs::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.ai-net-tabs::-webkit-scrollbar-thumb {
+  background: #d0d0d0;
+  border-radius: 2px;
+}
+
+.ai-net-tabs::-webkit-scrollbar-thumb:hover {
+  background: #b0b0b0;
+}
+
 .ai-net-tab {
   padding: 8px 14px;
   border: none;

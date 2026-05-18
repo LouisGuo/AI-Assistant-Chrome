@@ -3,6 +3,7 @@ import { useEffect, useState, useRef } from 'react'
 export function useElementPicker(onStop?: () => void) {
   const [elementPickerActive, setElementPickerActive] = useState(false)
   const [highlightedElement, setHighlightedElement] = useState<Element | null>(null)
+  const [highlightedSelector, setHighlightedSelector] = useState('')
   const [elementPanelEl, setElementPanelEl] = useState<Element | null>(null)
   const [showElementPanel, setShowElementPanel] = useState(false)
   const currentHighlightedRef = useRef<Element | null>(null)
@@ -53,6 +54,7 @@ if (currentHighlightedRef.current && !currentHighlightedRef.current.hasAttribute
       }
       currentHighlightedRef.current = null
         setHighlightedElement(null)
+        setHighlightedSelector('')
         tooltip.style.display = 'none'
         return
       }
@@ -71,6 +73,7 @@ if (currentHighlightedRef.current && !currentHighlightedRef.current.hasAttribute
       const id = (el as any).id ? '#' + (el as any).id : ''
       const classes = el.className && typeof el.className === 'string' ? '.' + (el.className as string).split(' ').filter((c: string) => c).join('.') : ''
       const selector = tagName + id + classes
+      setHighlightedSelector(selector)
       tooltip.textContent = selector
       tooltip.style.display = 'block'
       tooltip.style.left = (e.clientX + 15) + 'px'
@@ -111,7 +114,7 @@ if (currentHighlightedRef.current && !currentHighlightedRef.current.hasAttribute
 
   return {
     elementPickerActive, setElementPickerActive,
-    highlightedElement,
+    highlightedElement, highlightedSelector,
     elementPanelEl,
     showElementPanel, setShowElementPanel,
   }
