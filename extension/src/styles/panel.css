@@ -388,3 +388,12 @@
   background: #9c27b0;
   color: white;
 }
+
+@keyframes inspire-color {
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
+}
+
+.ai-inspire-loading {
+  animation: inspire-color 1.5s ease-in-out infinite;
+}

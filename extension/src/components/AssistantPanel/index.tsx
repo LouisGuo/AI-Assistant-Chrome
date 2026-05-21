@@ -11,6 +11,10 @@ import { shouldRunScript } from '@/utils/match-pattern'
 import { escapeHtml } from '@/utils/escape'
 import { extractScriptName } from '@/utils/script-helpers'
 import { getElementMeta } from '@/utils/element-meta'
+import { indexInteractiveElements, formatIndexedList } from '@/utils/dom-walker'
+import { callOpenCodeAPI } from '@/services/ai-api'
+import { DOM_EXPLORE_SYSTEM, buildDomExploreUserMessage, parseDomSuggestions } from '@/prompts/dom-explore'
+import { useElementIndexer } from '@/hooks/useElementIndexer'
 import type { RefData, HistoryItem, ElementMeta } from '@/types/ref'
 import type { NetworkRequest } from '@/types/network'
 import type { StorageData } from '@/types/storage'
@@ -59,6 +63,7 @@ export default function AssistantPanel() {
   const [isSaving, setIsSaving] = useState(false)
   const [showDomRefDialog, setShowDomRefDialog] = useState(false)
   const [pendingDomRef, setPendingDomRef] = useState<{ el: Element; tab: string; content: string; meta: ElementMeta; defaultDesc: string } | null>(null)
+  const [isExploring, setIsExploring] = useState(false)
 
   useEffect(() => {
     if (outputRef.current) {
@@ -68,6 +73,7 @@ export default function AssistantPanel() {
 
   const { refMarkersRef, createRefMarker, removeRefMarker } = useRefMarkers()
   const { elementPickerActive, setElementPickerActive, highlightedElement, highlightedSelector, elementPanelEl, showElementPanel, setShowElementPanel } = useElementPicker(() => { setViewDomBtnState(0) })
+  const { startIndexing, clearIndexing, getIndexMap } = useElementIndexer()
 
   useMessageListener('togglePanel', useCallback(() => {
     setIsPanelVisible(prev => !prev)
@@ -123,6 +129,97 @@ export default function AssistantPanel() {
     setShowDomRefDialog(false)
     setPendingDomRef(null)
   }, [])
+
+  const handleInspire = useCallback(async () => {
+    const prompt = inputValue.trim()
+    if (!prompt) { showNotificationMsg('请先输入功能描述'); return }
+
+    setIsExploring(true)
+    try {
+      const indexedElements = indexInteractiveElements()
+      if (!indexedElements || indexedElements.length === 0) {
+        showNotificationMsg('未获取到页面元素，请确保页面已加载完成')
+        return
+      }
+
+      startIndexing(indexedElements)
+
+      const interactiveIndex = formatIndexedList(indexedElements)
+      if (indexedElements.length < 2) {
+        clearIndexing()
+        showNotificationMsg('页面结构过少，无法分析')
+        return
+      }
+
+      const userMessage = buildDomExploreUserMessage({
+        userPrompt: prompt,
+        pageUrl: window.location.href,
+        pageTitle: document.title,
+        interactiveIndex,
+      })
+
+      let llmResponse = ''
+      await callOpenCodeAPI(DOM_EXPLORE_SYSTEM, userMessage, null, (text) => {
+        llmResponse = text
+      })
+
+      const suggestions = parseDomSuggestions(llmResponse)
+      if (suggestions.length === 0) {
+        showNotificationMsg('AI未识别到相关元素，请尝试更具体地描述需求')
+        return
+      }
+
+      const indexMap = getIndexMap()
+      let foundCount = 0
+      let skippedCount = 0
+
+      for (const { index, desc } of suggestions) {
+        const el = indexMap.get(index)
+        if (!el) { skippedCount++; continue }
+
+        const existingRefId = el.getAttribute('data-ai-ref-id')
+        if (existingRefId) { skippedCount++; continue }
+
+        const meta = getElementMeta(el)
+        const refId = 'ai_ref_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8) + '_' + foundCount
+        el.setAttribute('data-ai-ref-id', refId)
+        el.removeAttribute('data-ai-index')
+        createRefMarker(el, desc, refId)
+
+        const content = (el as HTMLElement).outerHTML?.substring(0, 500) || ''
+        addRef({
+          desc,
+          content,
+          selector: meta.uniqueSelector || meta.simpleSelector,
+          tab: 'outerHTML',
+          meta,
+          refId,
+          fullData: {
+            desc,
+            content,
+            tab: 'outerHTML',
+            selector: meta.uniqueSelector || meta.simpleSelector,
+            meta,
+          },
+        })
+        foundCount++
+      }
+
+      if (foundCount > 0) {
+        const msg = skippedCount > 0
+          ? `已标记 ${foundCount} 个元素，${skippedCount} 个已存在或无法定位`
+          : `已标记 ${foundCount} 个元素`
+        showNotificationMsg(msg)
+      } else {
+        showNotificationMsg('推荐元素均无法定位，请手动选择DOM元素')
+      }
+    } catch (e: any) {
+      showNotificationMsg('探索失败: ' + (e.message || '未知错误'))
+    } finally {
+      clearIndexing()
+      setIsExploring(false)
+    }
+  }, [inputValue, addRef, createRefMarker, showNotificationMsg, startIndexing, clearIndexing, getIndexMap])
 
   const restoreRefToInput = useCallback((ref: RefData) => {
     if (!ref.fullData) return
@@ -224,7 +321,40 @@ export default function AssistantPanel() {
           </div>
           <div id="ai-content">
             <HistoryTabs historyItems={historyItems} currentHistoryTabIndex={currentHistoryTabIndex} onTabChange={setCurrentHistoryTabIndex} onRestoreRef={restoreRefToInput} />
-            <textarea id="ai-input" ref={inputRef} placeholder={inputPlaceholder} value={inputValue} onChange={(e) => setInputValue(e.target.value)} className={isFirstGeneration ? '' : 'adjust-mode'} />
+            <div style={{ position: 'relative' }}>
+              <textarea id="ai-input" ref={inputRef} placeholder={inputPlaceholder} value={inputValue} onChange={(e) => setInputValue(e.target.value)} className={isFirstGeneration ? '' : 'adjust-mode'} style={{ paddingRight: '32px' }} />
+              <span id="ai-inspire-btn"
+                title="激发灵感 - 自动探索页面元素"
+                onClick={handleInspire}
+                style={{
+                  position: 'absolute',
+                  right: '6px',
+                  bottom: '6px',
+                  cursor: isExploring ? 'wait' : 'pointer',
+                  opacity: isExploring ? 1 : 0.5,
+                  transition: 'opacity 0.15s, background 0.15s',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '24px',
+                  height: '24px',
+                  borderRadius: '4px',
+                  background: isExploring ? '#f0e8ff' : 'transparent',
+                  pointerEvents: isExploring ? 'none' : 'auto',
+                }}
+                onMouseEnter={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.opacity = '0.8'; (e.currentTarget as HTMLElement).style.background = '#f0e8ff' }}
+                onMouseLeave={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.opacity = '0.5'; (e.currentTarget as HTMLElement).style.background = 'transparent' }}>
+                {isExploring ? (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#764ba2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon className="ai-inspire-loading" points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                  </svg>
+                ) : (
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#667eea" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
+                  </svg>
+                )}
+              </span>
+            </div>
             <RefTagsContainer refs={refs} onRemove={removeRef} />
             <div id="ai-btn-group">
               <button id="ai-view-dom-btn" title={viewDomBtnState === 1 ? '正在选择DOM元素 (再次点击切换到网络监听)' : viewDomBtnState === 2 ? '正在监听网络请求 (再次点击结束监听)' : '查看DOM元素'}
