@@ -132,9 +132,10 @@ ${interactiveIndex}
 export function parseDomSuggestions(llmResponse: string): Array<{ index: number; desc: string }> {
   let text = llmResponse.trim()
 
-  const codeBlockMatch = text.match(/```(?:json)?\s*([\s\S]*?)```/)
-  if (codeBlockMatch) {
-    text = codeBlockMatch[1].trim()
+  const codeBlockRegex = /```(?:json)?\s*([\s\S]*?)```/g
+  const codeBlockMatches = [...text.matchAll(codeBlockRegex)]
+  if (codeBlockMatches.length > 0) {
+    text = codeBlockMatches[codeBlockMatches.length - 1][1].trim()
   }
 
   let jsonStr = findLastJsonArray(text)
