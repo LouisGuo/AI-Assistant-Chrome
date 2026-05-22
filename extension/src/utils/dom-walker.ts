@@ -300,27 +300,32 @@ export function indexInteractiveElements(): IndexedElement[] {
     return result
   }
 
-  function detectRegionType(elements: Element[], clsStr: string, idStr: string, parentRole: string): { role: string; name: string } | null {
+  function detectRegionType(elements: Element[], clsStr: string, idStr: string, parentRole: string, parent: Element): { role: string; name: string } | null {
+    const parentName = getElementName(parent)
+
     if (clsStr.includes('breadcrumb') || idStr.includes('breadcrumb')) {
-      return { role: 'navigation', name: '面包屑导航' }
+      return { role: 'navigation', name: parentName || 'Breadcrumb' }
     }
     if (clsStr.includes('search') || idStr.includes('search') || parentRole === 'search') {
-      return { role: 'search', name: '搜索栏' }
+      return { role: 'search', name: parentName || 'Search Bar' }
     }
     if (clsStr.includes('filter') || idStr.includes('filter')) {
-      return { role: 'form', name: '筛选条件' }
+      return { role: 'form', name: parentName || 'Filter' }
     }
-    if (clsStr.includes('tab') || idStr.includes('tab')) {
-      return { role: 'tablist', name: '选项卡' }
+    if (clsStr.includes('tab') || idStr.includes('tab') || parentRole === 'tablist') {
+      return { role: 'tablist', name: parentName || 'Tabs' }
     }
     if (clsStr.includes('detail') || clsStr.includes('info') || idStr.includes('detail') || idStr.includes('info')) {
-      return { role: 'region', name: '详情信息' }
+      return { role: 'region', name: parentName || 'Info Panel' }
     }
     if (clsStr.includes('panel') || idStr.includes('panel')) {
-      return { role: 'region', name: '信息面板' }
+      return { role: 'region', name: parentName || 'Info Panel' }
     }
     if (clsStr.includes('card') || idStr.includes('card')) {
-      return { role: 'region', name: '卡片' }
+      return { role: 'region', name: parentName || 'Card' }
+    }
+    if (clsStr.includes('nav') || idStr.includes('nav') || parentRole === 'navigation') {
+      return { role: 'navigation', name: parentName || 'Navigation' }
     }
 
     const roles = elements.map(el => getElementRole(el))
@@ -329,30 +334,32 @@ export function indexInteractiveElements(): IndexedElement[] {
     const hasButton = tags.some(t => t === 'BUTTON')
 
     if (hasInput && hasButton && elements.length <= 6) {
-      return { role: 'search', name: '搜索栏' }
+      return { role: 'search', name: parentName || 'Search Bar' }
     }
 
-    if (roles.every(r => r === 'link' || r === 'text') && elements.length >= 3 && elements.length <= 10) {
+    if (roles.every(r => r === 'link' || r === 'text') && elements.length >= 3 && elements.length <= 15) {
       const avgTextLen = elements.reduce((sum, el) => sum + (getElementName(el).length || 0), 0) / elements.length
-      if (avgTextLen <= 15) {
-        return { role: 'navigation', name: '面包屑导航' }
+      if (avgTextLen <= 20) {
+        return { role: 'navigation', name: parentName || 'Navigation' }
       }
     }
 
-    if (elements.some(el => /[¥￥]\d|万|元\/|平米|㎡|室|厅|卫/.test(el.textContent || '')) && elements.length >= 3 && elements.length <= 30) {
-      return { role: 'region', name: '详情信息' }
+    const namedCount = elements.filter(el => {
+      const name = getElementName(el)
+      return name.length > 0 && name.length <= 30
+    }).length
+    if (namedCount >= 3 && elements.length >= 5 && elements.length <= 30) {
+      return { role: 'region', name: parentName || 'Info Panel' }
     }
 
-    const labelKeywords = /小区|区域|时间|编号|价格|面积|户型|朝向|楼层|装修|年代|库存|规格|颜色|尺寸|地址|电话|联系|品牌|型号|售后|提示|风险/
-    const labelMatches = elements.filter(el => labelKeywords.test(el.textContent || ''))
-    if (labelMatches.length >= 3 && elements.length >= 6 && elements.length <= 30) {
-      return { role: 'region', name: '详情信息' }
+    const inputCount = tags.filter(t => t === 'INPUT' || t === 'TEXTAREA' || t === 'SELECT').length
+    if (inputCount >= 2 && elements.length >= 3 && elements.length <= 20) {
+      return { role: 'form', name: parentName || 'Form' }
     }
 
     const textCount = roles.filter(r => r === 'text' || r === 'generic').length
-    const linkCount = roles.filter(r => r === 'link').length
     if (textCount >= 4 && elements.length >= 5 && elements.length <= 30) {
-      return { role: 'region', name: '信息面板' }
+      return { role: 'region', name: parentName || 'Info Panel' }
     }
 
     return null
@@ -383,7 +390,7 @@ export function indexInteractiveElements(): IndexedElement[] {
     const spreadX = Math.max(...leftXs) - Math.min(...leftXs)
     if (spreadY > window.innerHeight * 0.7 || spreadX > window.innerWidth * 0.9) return false
 
-    const regionType = detectRegionType(regionElements, clsStr, idStr, parentRole)
+    const regionType = detectRegionType(regionElements, clsStr, idStr, parentRole, parent)
     if (!regionType) return false
 
     idx++
