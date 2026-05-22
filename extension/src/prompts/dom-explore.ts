@@ -1,3 +1,5 @@
+import { findLastJsonArray } from '@/utils/json-parser'
+
 export const DOM_EXPLORE_SYSTEM = `你是一个网页元素分析专家。根据用户的功能需求，从页面可交互元素索引表中找出实现该功能所需的关键元素。
 
 ## 输入数据说明
@@ -135,11 +137,21 @@ export function parseDomSuggestions(llmResponse: string): Array<{ index: number;
     text = codeBlockMatch[1].trim()
   }
 
-  const jsonMatch = text.match(/\[[\s\S]*\]/)
-  if (!jsonMatch) return []
+  let jsonStr = findLastJsonArray(text)
+
+  if (!jsonStr) {
+    jsonStr = findLastJsonArray(llmResponse.trim())
+  }
+
+  if (!jsonStr) {
+    const stripped = llmResponse.replace(/```(?:json)?\s*/g, '').trim()
+    jsonStr = findLastJsonArray(stripped)
+  }
+
+  if (!jsonStr) return []
 
   try {
-    const parsed = JSON.parse(jsonMatch[0])
+    const parsed = JSON.parse(jsonStr)
     if (!Array.isArray(parsed)) return []
     return parsed.filter(
       (item: any) =>

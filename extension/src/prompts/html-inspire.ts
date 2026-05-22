@@ -1,3 +1,5 @@
+import { findLastJsonArray } from '@/utils/json-parser'
+
 export const HTML_INSPIRE_SYSTEM = `你是一个浏览器用户脚本（userscript）开发的DOM元素定位助手。用户要编写一个userscript来实现某个功能，你需要从页面HTML中找出所有可能对该功能有帮助的DOM元素，供用户在脚本中引用。
 
 ## 输入数据
@@ -68,11 +70,24 @@ export function parseHtmlInspireResult(llmResponse: string): Array<{ selector: s
     text = codeBlockMatch[1].trim()
   }
 
-  const jsonMatch = text.match(/\[[\s\S]*\]/)
-  if (!jsonMatch) return []
+  // Try to find the last valid JSON array in the extracted text
+  let jsonStr = findLastJsonArray(text)
+
+  // Fallback: try on the full original response (handle missing/unclosed code blocks)
+  if (!jsonStr) {
+    jsonStr = findLastJsonArray(llmResponse.trim())
+  }
+
+  // Fallback: try stripping markdown code fence markers and re-parse
+  if (!jsonStr) {
+    const stripped = llmResponse.replace(/```(?:json)?\s*/g, '').trim()
+    jsonStr = findLastJsonArray(stripped)
+  }
+
+  if (!jsonStr) return []
 
   try {
-    const parsed = JSON.parse(jsonMatch[0])
+    const parsed = JSON.parse(jsonStr)
     if (!Array.isArray(parsed)) return []
     return parsed.filter(
       (item: any) =>

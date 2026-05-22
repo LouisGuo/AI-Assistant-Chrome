@@ -149,7 +149,9 @@ export default function AssistantPanel() {
         llmResponse = text
       })
 
+      console.log('[AI Inspire] LLM Response:', llmResponse)
       const suggestions = parseHtmlInspireResult(llmResponse)
+      console.log('[AI Inspire] Parsed suggestions:', suggestions)
       if (suggestions.length === 0) {
         showNotificationMsg('AI未识别到相关元素，请尝试更具体地描述需求')
         return
