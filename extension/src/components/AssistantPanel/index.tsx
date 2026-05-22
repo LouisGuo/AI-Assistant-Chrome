@@ -310,7 +310,7 @@ export default function AssistantPanel() {
           <div id="ai-content">
             <HistoryTabs historyItems={historyItems} currentHistoryTabIndex={currentHistoryTabIndex} onTabChange={setCurrentHistoryTabIndex} onRestoreRef={restoreRefToInput} />
             <div style={{ position: 'relative' }}>
-              <textarea id="ai-input" ref={inputRef} placeholder={inputPlaceholder} value={inputValue} onChange={(e) => setInputValue(e.target.value)} className={isFirstGeneration ? '' : 'adjust-mode'} style={{ paddingRight: '32px' }} />
+              <textarea id="ai-input" ref={inputRef} placeholder={inputPlaceholder} value={inputValue} onChange={(e) => setInputValue(e.target.value)} className={isFirstGeneration ? '' : 'adjust-mode'}  />
               <span id="ai-inspire-btn"
                 title="激发灵感 - 自动探索页面元素"
                 onClick={handleInspire}
@@ -319,7 +319,7 @@ export default function AssistantPanel() {
                   right: '6px',
                   bottom: '6px',
                   cursor: isExploring ? 'wait' : 'pointer',
-                  opacity: isExploring ? 1 : 0.5,
+                  opacity: isExploring ? 1 : 0.7,
                   transition: 'opacity 0.15s, background 0.15s',
                   display: 'flex',
                   alignItems: 'center',
@@ -330,14 +330,14 @@ export default function AssistantPanel() {
                   background: isExploring ? '#f0e8ff' : 'transparent',
                   pointerEvents: isExploring ? 'none' : 'auto',
                 }}
-                onMouseEnter={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.opacity = '0.8'; (e.currentTarget as HTMLElement).style.background = '#f0e8ff' }}
-                onMouseLeave={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.opacity = '0.5'; (e.currentTarget as HTMLElement).style.background = 'transparent' }}>
+onMouseEnter={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.opacity = '1'; (e.currentTarget as HTMLElement).style.background = '#f0e8ff' }}
+onMouseLeave={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.opacity = '0.7'; (e.currentTarget as HTMLElement).style.background = 'transparent' }}>
                 {isExploring ? (
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#764ba2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <polygon className="ai-inspire-loading" points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                   </svg>
                 ) : (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#667eea" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#999" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                   </svg>
                 )}
