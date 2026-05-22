@@ -11,10 +11,9 @@ import { shouldRunScript } from '@/utils/match-pattern'
 import { escapeHtml } from '@/utils/escape'
 import { extractScriptName } from '@/utils/script-helpers'
 import { getElementMeta } from '@/utils/element-meta'
-import { indexInteractiveElements, formatIndexedList } from '@/utils/dom-walker'
+import { cleanHtmlForLLM } from '@/utils/html-cleaner'
 import { callOpenCodeAPI } from '@/services/ai-api'
-import { DOM_EXPLORE_SYSTEM, buildDomExploreUserMessage, parseDomSuggestions } from '@/prompts/dom-explore'
-import { useElementIndexer } from '@/hooks/useElementIndexer'
+import { HTML_INSPIRE_SYSTEM, buildHtmlInspireUserMessage, parseHtmlInspireResult } from '@/prompts/html-inspire'
 import type { RefData, HistoryItem, ElementMeta } from '@/types/ref'
 import type { NetworkRequest } from '@/types/network'
 import type { StorageData } from '@/types/storage'
@@ -73,7 +72,7 @@ export default function AssistantPanel() {
 
   const { refMarkersRef, createRefMarker, removeRefMarker } = useRefMarkers()
   const { elementPickerActive, setElementPickerActive, highlightedElement, highlightedSelector, elementPanelEl, showElementPanel, setShowElementPanel } = useElementPicker(() => { setViewDomBtnState(0) })
-  const { startIndexing, clearIndexing, getIndexMap } = useElementIndexer()
+  
 
   useMessageListener('togglePanel', useCallback(() => {
     setIsPanelVisible(prev => !prev)
@@ -136,45 +135,36 @@ export default function AssistantPanel() {
 
     setIsExploring(true)
     try {
-      const indexedElements = indexInteractiveElements()
-      if (!indexedElements || indexedElements.length === 0) {
-        showNotificationMsg('未获取到页面元素，请确保页面已加载完成')
-        return
-      }
+      const cleanedHtml = cleanHtmlForLLM(document.documentElement)
 
-      startIndexing(indexedElements)
-
-      const interactiveIndex = formatIndexedList(indexedElements)
-      if (indexedElements.length < 2) {
-        clearIndexing()
-        showNotificationMsg('页面结构过少，无法分析')
-        return
-      }
-
-      const userMessage = buildDomExploreUserMessage({
+      const userMessage = buildHtmlInspireUserMessage({
         userPrompt: prompt,
         pageUrl: window.location.href,
         pageTitle: document.title,
-        interactiveIndex,
+        cleanedHtml,
       })
 
       let llmResponse = ''
-      await callOpenCodeAPI(DOM_EXPLORE_SYSTEM, userMessage, null, (text) => {
+      await callOpenCodeAPI(HTML_INSPIRE_SYSTEM, userMessage, null, (text) => {
         llmResponse = text
       })
 
-      const suggestions = parseDomSuggestions(llmResponse)
+      const suggestions = parseHtmlInspireResult(llmResponse)
       if (suggestions.length === 0) {
         showNotificationMsg('AI未识别到相关元素，请尝试更具体地描述需求')
         return
       }
 
-      const indexMap = getIndexMap()
       let foundCount = 0
       let skippedCount = 0
 
-      for (const { index, desc } of suggestions) {
-        const el = indexMap.get(index)
+      for (const { selector, desc } of suggestions) {
+        let el: Element | null = null
+        try {
+          el = document.querySelector(selector)
+        } catch {
+          skippedCount++; continue
+        }
         if (!el) { skippedCount++; continue }
 
         const existingRefId = el.getAttribute('data-ai-ref-id')
@@ -183,7 +173,6 @@ export default function AssistantPanel() {
         const meta = getElementMeta(el)
         const refId = 'ai_ref_' + Date.now() + '_' + Math.random().toString(36).substring(2, 8) + '_' + foundCount
         el.setAttribute('data-ai-ref-id', refId)
-        el.removeAttribute('data-ai-index')
         createRefMarker(el, desc, refId)
 
         const content = (el as HTMLElement).outerHTML?.substring(0, 500) || ''
@@ -207,7 +196,7 @@ export default function AssistantPanel() {
 
       if (foundCount > 0) {
         const msg = skippedCount > 0
-          ? `已标记 ${foundCount} 个元素，${skippedCount} 个已存在或无法定位`
+          ? `已标记 ${foundCount} 个元素，${skippedCount} 个无法定位`
           : `已标记 ${foundCount} 个元素`
         showNotificationMsg(msg)
       } else {
@@ -216,10 +205,9 @@ export default function AssistantPanel() {
     } catch (e: any) {
       showNotificationMsg('探索失败: ' + (e.message || '未知错误'))
     } finally {
-      clearIndexing()
       setIsExploring(false)
     }
-  }, [inputValue, addRef, createRefMarker, showNotificationMsg, startIndexing, clearIndexing, getIndexMap])
+  }, [inputValue, addRef, createRefMarker, showNotificationMsg])
 
   const restoreRefToInput = useCallback((ref: RefData) => {
     if (!ref.fullData) return
