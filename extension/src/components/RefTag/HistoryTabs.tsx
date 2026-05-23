@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useRef, useEffect } from 'react'
 import { escapeHtml } from '@/utils/escape'
 import type { HistoryItem, RefData } from '@/types/ref'
 
@@ -10,6 +10,16 @@ interface HistoryTabsProps {
 }
 
 export default function HistoryTabs({ historyItems, currentHistoryTabIndex, onTabChange, onRestoreRef }: HistoryTabsProps) {
+  const tabsRef = useRef<HTMLDivElement>(null)
+  const prevCountRef = useRef(historyItems.length)
+
+  useEffect(() => {
+    if (tabsRef.current && historyItems.length > prevCountRef.current) {
+      tabsRef.current.scrollLeft = tabsRef.current.scrollWidth
+    }
+    prevCountRef.current = historyItems.length
+  }, [historyItems.length])
+
   if (historyItems.length === 0) return null
 
   let counts: Record<string, number> = {}
@@ -20,7 +30,7 @@ export default function HistoryTabs({ historyItems, currentHistoryTabIndex, onTa
 
   return (
     <div id="ai-history-container" style={{ display: 'block', marginBottom: '8px' }}>
-      <div id="ai-history-tabs" style={{ display: 'flex', gap: '0', background: '#fafafa', borderBottom: '1px solid #e8e8e8', overflowX: 'auto' }}>
+      <div ref={tabsRef} id="ai-history-tabs" style={{ display: 'flex', gap: '0', background: '#fafafa', borderBottom: '1px solid #e8e8e8', overflowX: 'auto' }}>
         {historyItems.map((item, idx) => (
           <button key={idx} className={`ai-history-tab ${idx === currentHistoryTabIndex ? 'active' : ''}`}
             onClick={() => onTabChange(idx)}>
