@@ -19,13 +19,12 @@ import {
   runAgentMode,
   AGENT_SYSTEM_PROMPT,
 } from '@/agent/agent-mode/presets'
-import { agentModeTools } from '@/agent/agent-mode/tools'
 import type { ToolContext, ToolResult } from '@/agent/tools/types'
 import type { ChatMessage, ToolCallSpec } from '@/agent/providers/types'
 import { upsertSession } from '@/agent/history'
 import TerminalView from './TerminalView'
 import InputBar from './InputBar'
-import StatusBar from './StatusBar'
+import InitialView from './InitialView'
 import HistoryDrawer from './HistoryDrawer'
 import { newId, type TranscriptItem, type ToolCallItem, type AskUserItem } from './types'
 import { useAgentSettings } from './useAgentSettings'
@@ -60,6 +59,7 @@ export default function AgentPanel({ visible, onClose }: Props) {
   const [busy, setBusy] = useState(false)
   const [tokens, setTokens] = useState(0)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
   const sessionRef = useRef<AgentSession | null>(null)
   const abortRef = useRef<AbortController | null>(null)
@@ -386,6 +386,7 @@ export default function AgentPanel({ visible, onClose }: Props) {
   useEffect(() => {
     if (!visible) {
       abortRef.current?.abort()
+      setFullscreen(false)
     }
   }, [visible])
 
@@ -464,21 +465,22 @@ export default function AgentPanel({ visible, onClose }: Props) {
 
   return (
     <div id="ai-agent-container">
-      <div id="ai-agent-panel" ref={panelRef}>
-        <div id="ai-agent-header" ref={headerRef}>
+      <div id="ai-agent-panel" ref={panelRef} className={fullscreen ? 'fullscreen' : ''}>
+        <div id="ai-agent-header" ref={headerRef} onDoubleClick={() => setFullscreen(v => !v)}>
           <span className="agent-header-title">
             <span className="agent-title-prefix">#</span>
             {sessionTitle}
           </span>
-          <span className="agent-header-stats">
-            {tokens > 0 ? `${(tokens / 1000).toFixed(1)}k` : ''}
-          </span>
+
           <button className="agent-header-btn" title="History" onClick={() => setHistoryOpen(v => !v)}>☰</button>
           <button className="agent-header-btn" title="New conversation" onClick={newConversation}>+</button>
           <button className="agent-header-btn" title="Open options" onClick={() => sendOpenOptionsPage()}>⚙</button>
           <button className="agent-header-btn" title="Close" onClick={onClose}>✕</button>
         </div>
 
+        {historyOpen && (
+          <div className="agent-history-backdrop" onClick={() => setHistoryOpen(false)} />
+        )}
         <HistoryDrawer
           open={historyOpen}
           onClose={() => setHistoryOpen(false)}
@@ -487,15 +489,39 @@ export default function AgentPanel({ visible, onClose }: Props) {
         />
 
         {isUsable ? (
-          <TerminalView
-            items={items}
-            busy={busy}
-            onApprove={onApprove}
-            onReject={onReject}
-            onToggleTool={onToggleTool}
-            onAskUserSubmit={onAskUserSubmit}
-            onOpenScriptManager={() => sendOpenOptionsPage()}
-          />
+          items.length === 0 && !busy ? (
+            <InitialView
+              value={inputValue}
+              onChange={setInputValue}
+              onSend={send}
+              busy={busy}
+              disabledReason={isUsable ? undefined : notUsableReason}
+              providerLabel={providerLabel}
+              url={location.href}
+            />
+          ) : (
+            <>
+              <TerminalView
+                items={items}
+                busy={busy}
+                onApprove={onApprove}
+                onReject={onReject}
+                onToggleTool={onToggleTool}
+                onAskUserSubmit={onAskUserSubmit}
+                onOpenScriptManager={() => sendOpenOptionsPage()}
+              />
+              <InputBar
+                value={inputValue}
+                onChange={setInputValue}
+                onSend={send}
+                onAbort={abort}
+                busy={busy}
+                disabledReason={isUsable ? undefined : notUsableReason}
+                providerLabel={providerLabel}
+                totalTokens={tokens}
+              />
+            </>
+          )
         ) : (
           <div className="agent-setup-required">
             <div><strong>需要配置：</strong></div>
@@ -503,21 +529,6 @@ export default function AgentPanel({ visible, onClose }: Props) {
             <button onClick={() => sendOpenOptionsPage()}>打开选项页配置</button>
           </div>
         )}
-
-        <InputBar
-          value={inputValue}
-          onChange={setInputValue}
-          onSend={send}
-          onAbort={abort}
-          busy={busy}
-          disabledReason={isUsable ? undefined : notUsableReason}
-          providerLabel={providerLabel}
-        />
-        <StatusBar
-          url={location.href}
-          toolsCount={agentModeTools.length}
-          totalTokens={tokens}
-        />
       </div>
     </div>
   )

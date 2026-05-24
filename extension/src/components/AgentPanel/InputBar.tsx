@@ -9,10 +9,11 @@ interface Props {
   /** Disabled when configuration is missing (no apiKey, etc). */
   disabledReason?: string
   providerLabel: { model: string; vendor: string }
+  totalTokens: number
 }
 
 export default function InputBar({
-  value, onChange, onSend, onAbort, busy, disabledReason, providerLabel,
+  value, onChange, onSend, onAbort, busy, disabledReason, providerLabel, totalTokens,
 }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null)
 
@@ -38,40 +39,41 @@ export default function InputBar({
     }
   }
 
-  const canSend = !busy && !disabledReason && value.trim().length > 0
-
   return (
     <div id="ai-agent-inputbar">
-      <textarea
-        ref={ref}
-        className="agent-input-textarea"
-        value={value}
-        placeholder={disabledReason
-          ? disabledReason
-          : (busy ? 'Working… press Esc to interrupt' : 'Ask the agent to build a UserScript (Enter to send, Shift+Enter for newline)')}
-        onChange={e => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
-        disabled={busy || !!disabledReason}
-        rows={1}
-      />
-      <div className="agent-input-meta">
-        <span className="agent-provider-label">
-          <span className="lbl-prefix">Build</span>
-          <span className="lbl-model">{providerLabel.model || '(no model)'}</span>
-          <span className="lbl-vendor">· {providerLabel.vendor}</span>
+      <div className="agent-input-box">
+        <textarea
+          ref={ref}
+          className="agent-input-textarea"
+          value={value}
+          placeholder={disabledReason
+            ? disabledReason
+            : (busy ? 'Working… press Esc to interrupt' : '输入调整内容进行调整，例如：请把显示的时间差改为小时格式')}
+          onChange={e => onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          disabled={busy || !!disabledReason}
+          rows={1}
+        />
+        <div className="agent-input-box-meta">
+          <span className="agent-provider-label">
+            <span className="lbl-prefix">Build</span>
+            <span className="lbl-sep">·</span>
+            <span className="lbl-model">{providerLabel.model || '(no model)'}</span>
+            <span className="lbl-vendor">{providerLabel.vendor}</span>
+          </span>
+        </div>
+      </div>
+
+      <div className={`agent-input-row${busy ? ' busy' : ''}`}>
+        <span className="agent-input-hint">
+          {busy && (
+            <span className="agent-busy-dots">
+              <span /><span /><span /><span /><span />
+            </span>
+          )}
+          {totalTokens > 0 && <span>{(totalTokens / 1000).toFixed(1)}k tokens · </span>}
+          {busy ? 'esc interrupt' : 'Shift+Enter newline'}
         </span>
-        <span className="agent-input-spacer" />
-        {busy ? (
-          <>
-            <span className="agent-input-hint">esc interrupt</span>
-            <button className="agent-input-abort" onClick={onAbort}>Stop</button>
-          </>
-        ) : (
-          <>
-            <span className="agent-input-hint">Enter send · Shift+Enter newline</span>
-            <button className="agent-input-send" disabled={!canSend} onClick={onSend}>Send</button>
-          </>
-        )}
       </div>
     </div>
   )

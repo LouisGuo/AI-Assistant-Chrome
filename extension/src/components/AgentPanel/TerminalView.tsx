@@ -43,13 +43,6 @@ export default function TerminalView({
       <div id="ai-agent-terminal" ref={scrollRef} onScroll={onScroll}>
         <div className="agent-empty">
           <div className="agent-empty-logo">opencode·agent</div>
-          <div>Describe a goal — the agent will explore the page, gather evidence with tools, and write a UserScript.</div>
-          <div className="agent-empty-hint">
-            <code>page_snapshot</code> &nbsp; <code>query_element</code> &nbsp; <code>read_text</code> &nbsp;
-            <code>list_network_requests</code> &nbsp; <code>get_storage</code> &nbsp;
-            <code>click_element</code> &nbsp; <code>fill_input</code> &nbsp; <code>run_script</code> &nbsp;
-            <code>ask_user</code> &nbsp; <code>save_userscript</code>
-          </div>
         </div>
       </div>
     )
