@@ -23,6 +23,7 @@ import HistoryTabs from '@/components/RefTag/HistoryTabs'
 import RefTagsContainer from '@/components/RefTag/RefTagsContainer'
 import ScriptLibrary from '@/components/ScriptLibrary'
 import RefNameDialog from '@/components/RefTag/RefNameDialog'
+import AgentPanel from '@/components/AgentPanel'
 
 import '@/styles/panel.css'
 
@@ -63,6 +64,7 @@ export default function AssistantPanel() {
   const [showDomRefDialog, setShowDomRefDialog] = useState(false)
   const [pendingDomRef, setPendingDomRef] = useState<{ el: Element; tab: string; content: string; meta: ElementMeta; defaultDesc: string } | null>(null)
   const [isExploring, setIsExploring] = useState(false)
+  const [agentPanelVisible, setAgentPanelVisible] = useState(false)
 
   useEffect(() => {
     if (outputRef.current) {
@@ -292,6 +294,11 @@ export default function AssistantPanel() {
           <div id="ai-header" ref={headerRef} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>Prompt Monkey</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <span title="高级模式（Agent）"
+                className="ai-agent-mode-btn"
+                onClick={() => { setAgentPanelVisible(true) }}>
+                高级模式
+              </span>
               <span title="设置"
                 style={{ cursor: 'pointer', opacity: 0.4, display: 'flex', alignItems: 'center', padding: '2px', transition: 'opacity 0.15s' }}
                 onClick={() => { sendOpenOptionsPage() }}
@@ -460,6 +467,8 @@ onMouseLeave={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.
           onCancel={handleDomRefCancel}
         />
       )}
+
+      <AgentPanel visible={agentPanelVisible} onClose={() => setAgentPanelVisible(false)} />
     </>
   )
 }

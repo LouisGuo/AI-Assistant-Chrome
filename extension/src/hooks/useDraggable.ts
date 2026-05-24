@@ -1,6 +1,21 @@
 import { useEffect, useRef, useCallback } from 'react'
 
-export function useDraggable(elementRef: React.RefObject<HTMLElement | null>, handleRef: React.RefObject<HTMLElement | null>) {
+/**
+ * Make `elementRef` draggable by dragging on `handleRef`.
+ *
+ * `enabled` (default true) controls whether the listener should currently
+ * be attached. Setting it from false → true re-runs the attachment effect,
+ * which is what lets the hook work for elements that mount lazily (e.g.
+ * AgentPanel — its handle DOM only exists once visible === true).
+ *
+ * `enabled` must be wired by callers that conditionally render the panel;
+ * existing callers that always render their panel can omit it.
+ */
+export function useDraggable(
+  elementRef: React.RefObject<HTMLElement | null>,
+  handleRef: React.RefObject<HTMLElement | null>,
+  enabled: boolean = true,
+) {
   const dragState = useRef({
     started: false,
     startX: 0,
@@ -11,7 +26,12 @@ export function useDraggable(elementRef: React.RefObject<HTMLElement | null>, ha
 
   const handleMouseDown = useCallback((e: MouseEvent) => {
     if (!elementRef.current || !handleRef.current) return
-    if ((e.target as HTMLElement).tagName === 'INPUT' || (e.target as HTMLElement).tagName === 'TEXTAREA') return
+    const tag = (e.target as HTMLElement).tagName
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'BUTTON') return
+    // Don't capture drags initiated on header action buttons (they may be
+    // <span> wrappers around svgs); check for explicit cursor:pointer hints.
+    const target = e.target as HTMLElement
+    if (target.closest('button')) return
 
     dragState.current.started = false
     dragState.current.startX = e.clientX
@@ -51,11 +71,12 @@ export function useDraggable(elementRef: React.RefObject<HTMLElement | null>, ha
   }, [elementRef, handleRef])
 
   useEffect(() => {
+    if (!enabled) return
     const handle = handleRef.current
     if (!handle) return
     handle.addEventListener('mousedown', handleMouseDown as any)
     return () => {
       handle.removeEventListener('mousedown', handleMouseDown as any)
     }
-  }, [handleRef, handleMouseDown])
+  }, [handleRef, handleMouseDown, enabled])
 }

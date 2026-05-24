@@ -1,6 +1,7 @@
 import { sendToBackground } from "@plasmohq/messaging"
 import type { RequestBody as UpdateBadgeReq, ResponseBody as UpdateBadgeRes } from "@/background/messages/updateBadge"
 import type { RequestBody as ExecuteReq, ResponseBody as ExecuteRes } from "@/background/messages/executeInMainWorld"
+import type { RequestBody as EvaluateReq, ResponseBody as EvaluateRes } from "@/background/messages/evaluateInMainWorld"
 import type { RequestBody as InjectReq, ResponseBody as InjectRes } from "@/background/messages/injectNetworkMonitor"
 import type { RequestBody as RemoveReq, ResponseBody as RemoveRes } from "@/background/messages/removeNetworkMonitor"
 import type { RequestBody as GetCookiesReq, ResponseBody as GetCookiesRes } from "@/background/messages/getCookies"
@@ -18,6 +19,13 @@ export function sendExecuteInMainWorld(code: string): Promise<ExecuteRes> {
   return sendToBackground<ExecuteReq, ExecuteRes>({
     name: "executeInMainWorld",
     body: { code },
+  })
+}
+
+export function sendEvaluateInMainWorld(code: string, timeoutMs?: number): Promise<EvaluateRes> {
+  return sendToBackground<EvaluateReq, EvaluateRes>({
+    name: "evaluateInMainWorld",
+    body: { code, timeoutMs },
   })
 }
 

@@ -24,6 +24,18 @@
   display: block;
 }
 
+.ai-agent-mode-btn {
+  cursor: pointer;
+  font-size: 12px;
+  opacity: 0.4;
+  padding: 2px 4px;
+  color: inherit;
+  transition: opacity 0.15s;
+}
+.ai-agent-mode-btn:hover {
+  opacity: 1;
+}
+
 #ai-header {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;

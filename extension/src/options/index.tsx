@@ -1,28 +1,32 @@
-import { useState, useEffect, useReducer, useMemo } from 'react'
-import { AppContext, appReducer, createInitialState, loadSettings, getDefaultSettings } from './store'
-import App from './App'
+import { useState, useEffect } from 'react'
+import { loadSettings, getDefaultSettings, type Settings } from './store'
+import OptionsRoot from './OptionsRoot'
 import './App.css'
 
+/**
+ * Top-level options entry: only mounts <OptionsRoot> after Settings have been
+ * loaded asynchronously. This guarantees useReducer inside OptionsRoot is
+ * initialized with the *real* settings (including API keys hydrated from
+ * chrome.storage.local) rather than placeholder defaults — without this gate,
+ * the initial reducer state would be defaults forever and any subsequent
+ * UPDATE_SETTINGS would merge against empty values, wiping the API key.
+ */
 function OptionsIndex() {
-  const [settings, setSettingsState] = useState<ReturnType<typeof getDefaultSettings> | null>(null)
+  const [settings, setSettings] = useState<Settings | null>(null)
 
   useEffect(() => {
-    loadSettings().then(s => setSettingsState(s))
+    loadSettings().then(s => setSettings(s)).catch(() => setSettings(getDefaultSettings()))
   }, [])
 
-  const effectiveSettings = settings ?? getDefaultSettings()
-  const initialState = useMemo(() => createInitialState(effectiveSettings), [effectiveSettings])
-  const [state, dispatch] = useReducer(appReducer, initialState)
-
   if (!settings) {
-    return <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>加载中...</div>
+    return (
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh' }}>
+        加载中...
+      </div>
+    )
   }
 
-  return (
-    <AppContext.Provider value={{ state, dispatch }}>
-      <App />
-    </AppContext.Provider>
-  )
+  return <OptionsRoot initialSettings={settings} />
 }
 
 export default OptionsIndex

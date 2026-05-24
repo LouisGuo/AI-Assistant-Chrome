@@ -45,6 +45,57 @@ export function executeInMainWorld(tabId: number, code: string): Promise<{ succe
   })
 }
 
+/**
+ * Execute arbitrary JS in the page's MAIN world and return whatever the
+ * snippet evaluates to (must be JSON-serializable). The snippet is wrapped
+ * in an async IIFE so the caller can use `await` and a final expression.
+ *
+ * Returns an object distinguishing success/failure rather than throwing so
+ * callers (Agent tools) can surface diagnostics uniformly.
+ */
+export function evaluateInMainWorld(
+  tabId: number,
+  code: string,
+  timeoutMs: number = 10000,
+): Promise<{ success: boolean; result?: unknown; error?: string }> {
+  return new Promise((resolve) => {
+    chrome.scripting.executeScript({
+      target: { tabId },
+      world: 'MAIN',
+      func: async (src: string, timeout: number) => {
+        try {
+          // Wrap so the model can write either `return <expr>` style code or
+          // a final expression. Using AsyncFunction enables `await`.
+          // eslint-disable-next-line no-new-func
+          const AsyncFunction = Object.getPrototypeOf(async function () { /* */ }).constructor as any
+          const fn = new AsyncFunction(src)
+          const timer = new Promise((_r, rej) => setTimeout(() => rej(new Error('Script timeout after ' + timeout + 'ms')), timeout))
+          const value = await Promise.race([fn(), timer])
+          let serialized: unknown
+          try {
+            // Round-trip through JSON to guarantee structuredClone-safe data.
+            serialized = JSON.parse(JSON.stringify(value === undefined ? null : value))
+          } catch {
+            serialized = '[unserializable result of type ' + typeof value + ']'
+          }
+          return { success: true, result: serialized }
+        } catch (e: any) {
+          return { success: false, error: (e && e.message) ? e.message : String(e) }
+        }
+      },
+      args: [code, timeoutMs],
+    }).then((results) => {
+      if (results && results[0] && results[0].result) {
+        resolve(results[0].result as { success: boolean; result?: unknown; error?: string })
+      } else {
+        resolve({ success: false, error: 'No result from injected script' })
+      }
+    }).catch((e: Error) => {
+      resolve({ success: false, error: e.message })
+    })
+  })
+}
+
 export function injectNetworkMonitorScript(tabId: number): Promise<{ success: boolean; error?: string }> {
   return new Promise((resolve) => {
     chrome.scripting.executeScript({
