@@ -281,12 +281,15 @@ export default function AgentPanel({ visible, onClose }: Props) {
           case 'tool_start': {
             const id = ev.toolCallId
             if (ev.name === 'ask_user') {
-              // Insert an ask card and create a placeholder pending entry.
+              // Replace the streaming ToolCallItem with an AskUserItem.
               const q = (ev.args && typeof ev.args.question === 'string')
                 ? ev.args.question
                 : ((window as any).__pmAgentLastAskQuestion || '')
               const askItem: AskUserItem = { kind: 'ask', id, question: q, resolved: false }
-              upsert(prev => [...prev, askItem])
+              upsert(prev => {
+                const filtered = prev.filter(it => !(it.kind === 'tool' && it.id === id))
+                return [...filtered, askItem]
+              })
               // Create placeholder resolver; askUserCallback will replace it.
               pendingAsksRef.current.set(id, { toolCallId: id, resolve: () => {} })
               // If askUserCallback already ran (rare), call its installer.

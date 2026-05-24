@@ -601,15 +601,22 @@
 .agent-input-row {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
+  justify-content: space-between;
   margin-top: 6px;
 }
 
-.agent-input-hint {
+.agent-input-hint-left {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  color: #52525b;
+  font-size: 10.5px;
+}
+
+.agent-input-hint-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: #52525b;
   font-size: 10.5px;
 }

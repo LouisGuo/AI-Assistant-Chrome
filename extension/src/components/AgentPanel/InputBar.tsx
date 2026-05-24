@@ -65,14 +65,19 @@ export default function InputBar({
       </div>
 
       <div className={`agent-input-row${busy ? ' busy' : ''}`}>
-        <span className="agent-input-hint">
+        <span className="agent-input-hint-left">
           {busy && (
-            <span className="agent-busy-dots">
-              <span /><span /><span /><span /><span />
-            </span>
+            <>
+              <span className="agent-busy-dots">
+                <span /><span /><span /><span /><span />
+              </span>
+              <span>esc interrupt</span>
+            </>
           )}
-          {totalTokens > 0 && <span>{(totalTokens / 1000).toFixed(1)}k tokens · </span>}
-          {busy ? 'esc interrupt' : 'Shift+Enter newline'}
+        </span>
+        <span className="agent-input-hint-right">
+          <span>{(totalTokens / 1000).toFixed(1)}k tokens · </span>
+          <span>Shift+Enter newline</span>
         </span>
       </div>
     </div>
