@@ -119,6 +119,7 @@
   background: #0d0d0d;
   scrollbar-width: thin;
   scrollbar-color: #2a2a2a transparent;
+  overflow-anchor: none;
 }
 
 #ai-agent-terminal::-webkit-scrollbar { width: 8px; }
@@ -127,10 +128,12 @@
 
 /* Common message block spacing */
 .agent-msg {
-  margin: 0 0 14px;
+  margin: 0 0 10px;
   word-wrap: break-word;
   overflow-wrap: break-word;
   white-space: pre-wrap;
+  content-visibility: auto;
+  contain: content;
 }
 
 /* user — left blue bar */
@@ -142,28 +145,20 @@
   border-radius: 0 4px 4px 0;
 }
 
-/* assistant — plain prose */
+/* assistant — markdown rendered content */
 .agent-msg-assistant {
   color: #e4e4e7;
 }
 
-.agent-msg-assistant code {
-  background: #18181b;
-  color: #fbbf24;
-  padding: 1px 4px;
-  border-radius: 3px;
-  font-size: 12px;
+.agent-streaming-cursor {
+  opacity: 0.5;
+  animation: blink 1s step-end infinite;
+  margin-left: 2px;
 }
 
-.agent-msg-assistant pre {
-  background: #141414;
-  color: #d4d4d8;
-  padding: 10px 12px;
-  border: 1px solid #2a2a2a;
-  border-radius: 6px;
-  overflow-x: auto;
-  font-size: 12px;
-  margin: 6px 0;
+@keyframes blink {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 0; }
 }
 
 /* tool call card */
