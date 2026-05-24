@@ -16,10 +16,10 @@
 
 #ai-agent-panel {
   position: absolute;
-  top: 80px;
-  right: 40px;
+  top: 40px;
+  left: 40px;
   width: 600px;
-  height: 700px;
+  height: 600px;
   max-width: calc(100vw - 32px);
   max-height: calc(100vh - 32px);
   background: #0d0d0d;

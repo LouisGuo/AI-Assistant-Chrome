@@ -173,24 +173,20 @@ export default function AgentPanel({ visible, onClose }: Props) {
     }
 
     const askUserCallback = (question: string): Promise<string> => {
-      // The ask_user item must already exist (loop emits tool_start first), but
-      // guard defensively: if not, create one.
       return new Promise(resolve => {
-        const lookup = () => {
-          const last = pendingAsksRef.current.get('__latest_pending')
-          return last
+        // Find the most recent pending ask entry created by tool_start
+        // and replace its placeholder resolve with the real one.
+        const entries = Array.from(pendingAsksRef.current.entries())
+        const last = entries[entries.length - 1]
+        if (last) {
+          const [id] = last
+          pendingAsksRef.current.set(id, { toolCallId: id, resolve })
+          return
         }
-        void lookup
-        // The loop yields the tool_start event for ask_user BEFORE awaiting
-        // this callback, so the UI side will have inserted an ask item with
-        // the same tool_call_id. We rely on the tool_start handler (below) to
-        // also register the resolver under the id; here we just attach the
-        // resolver under a magic key 'pending' that the handler will pick up.
-        // To make this robust, we use a single-slot.
+        // Fallback (should not happen): stash for late tool_start
         ;(window as any).__pmAgentLastAskResolver = (id: string) => {
           pendingAsksRef.current.set(id, { toolCallId: id, resolve })
         }
-        // Stash question for the upcoming tool_start handler.
         ;(window as any).__pmAgentLastAskQuestion = question
       })
     }
@@ -285,13 +281,15 @@ export default function AgentPanel({ visible, onClose }: Props) {
           case 'tool_start': {
             const id = ev.toolCallId
             if (ev.name === 'ask_user') {
-              // Insert an ask card and register the resolver.
+              // Insert an ask card and create a placeholder pending entry.
               const q = (ev.args && typeof ev.args.question === 'string')
                 ? ev.args.question
                 : ((window as any).__pmAgentLastAskQuestion || '')
               const askItem: AskUserItem = { kind: 'ask', id, question: q, resolved: false }
               upsert(prev => [...prev, askItem])
-              // Hook the loop's askUserCallback to this id.
+              // Create placeholder resolver; askUserCallback will replace it.
+              pendingAsksRef.current.set(id, { toolCallId: id, resolve: () => {} })
+              // If askUserCallback already ran (rare), call its installer.
               const installer: ((id: string) => void) | undefined = (window as any).__pmAgentLastAskResolver
               if (installer) {
                 installer(id)
@@ -467,12 +465,8 @@ export default function AgentPanel({ visible, onClose }: Props) {
     <div id="ai-agent-container">
       <div id="ai-agent-panel" ref={panelRef} className={fullscreen ? 'fullscreen' : ''}>
         <div id="ai-agent-header" ref={headerRef} onDoubleClick={() => setFullscreen(v => !v)}>
-          <span className="agent-header-title">
-            <span className="agent-title-prefix">#</span>
-            {sessionTitle}
-          </span>
-
           <button className="agent-header-btn" title="History" onClick={() => setHistoryOpen(v => !v)}>☰</button>
+          <span className="agent-header-title">{sessionTitle}</span>
           <button className="agent-header-btn" title="New conversation" onClick={newConversation}>+</button>
           <button className="agent-header-btn" title="Open options" onClick={() => sendOpenOptionsPage()}>⚙</button>
           <button className="agent-header-btn" title="Close" onClick={onClose}>✕</button>

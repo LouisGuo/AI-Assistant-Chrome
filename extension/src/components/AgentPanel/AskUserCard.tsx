@@ -37,7 +37,7 @@ export default function AskUserCard({ item, onSubmit }: Props) {
               submit()
             }
           }}
-          placeholder="Your answer (Enter to send, Shift+Enter for newline)"
+          placeholder="请输入你的回答（Enter 发送，Shift+Enter 换行）"
           autoFocus
         />
         <button className="agent-ask-btn" onClick={submit} disabled={!text.trim()}>

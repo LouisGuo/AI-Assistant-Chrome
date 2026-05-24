@@ -296,7 +296,7 @@ export default function AssistantPanel() {
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span title="高级模式（Agent）"
                 className="ai-agent-mode-btn"
-                onClick={() => { setAgentPanelVisible(true) }}>
+                onClick={() => { setAgentPanelVisible(true); setIsPanelVisible(false) }}>
                 高级模式
               </span>
               <span title="设置"
@@ -468,7 +468,7 @@ onMouseLeave={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.
         />
       )}
 
-      <AgentPanel visible={agentPanelVisible} onClose={() => setAgentPanelVisible(false)} />
+      <AgentPanel visible={agentPanelVisible} onClose={() => { setAgentPanelVisible(false); setIsPanelVisible(true) }} />
     </>
   )
 }
