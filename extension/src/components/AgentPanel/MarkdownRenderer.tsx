@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { marked } from 'marked'
 import DOMPurify from 'dompurify'
+import { hljs } from '@/utils/highlight'
 
 interface Props {
   text: string
@@ -57,6 +58,33 @@ export default function MarkdownRenderer({ text, streaming }: Props) {
     const root = ref.current
     if (!root) return
     decorateCodeBlocks(root)
+
+    // Syntax highlight code blocks <pre><code> only
+    const codes = Array.from(root.querySelectorAll('pre code'))
+    codes.forEach(code => {
+      const el = code as HTMLElement
+      if (!el.classList.contains('hljs')) el.classList.add('hljs')
+      el.removeAttribute('data-highlighted')
+
+      const hasLang = el.className.match(/language-(\w+)/)
+      try {
+        if (hasLang) {
+          hljs.highlightElement(el)
+        } else {
+          // No language specified — auto-detect
+          const result = hljs.highlightAuto(el.textContent || '')
+          el.innerHTML = result.value
+        }
+      } catch {}
+    })
+
+    // Inline code <code> not inside <pre>: leave as plain text
+    // (opencode style — no background, no token colors, just subtle color)
+    const inlines = Array.from(root.querySelectorAll(':not(pre) > code'))
+    inlines.forEach(code => {
+      const el = code as HTMLElement
+      el.classList.add('md-inline-code')
+    })
 
     // Bind copy handlers
     const handlers = new Map<HTMLButtonElement, () => void>()

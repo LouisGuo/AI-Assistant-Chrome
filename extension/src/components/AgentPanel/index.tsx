@@ -61,6 +61,8 @@ export default function AgentPanel({ visible, onClose }: Props) {
   const [historyOpen, setHistoryOpen] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
   const [currentSessionId, setCurrentSessionId] = useState<string | null>(null)
+  const [escConfirm, setEscConfirm] = useState(false)
+  const escTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const sessionRef = useRef<AgentSession | null>(null)
   const abortRef = useRef<AbortController | null>(null)
   const pendingApprovalsRef = useRef<Map<string, PendingApproval>>(new Map())
@@ -380,7 +382,14 @@ export default function AgentPanel({ visible, onClose }: Props) {
 
   // ─────────── abort ───────────
   const abort = useCallback(() => {
+    // 1. Signal the loop to stop.
     abortRef.current?.abort()
+    // 2. Force-resolve any pending approvals / asks so the loop isn't stuck
+    //    waiting for user interaction.
+    pendingApprovalsRef.current.forEach(p => p.resolve('reject'))
+    pendingApprovalsRef.current.clear()
+    pendingAsksRef.current.forEach(p => p.resolve(''))
+    pendingAsksRef.current.clear()
   }, [])
 
   // Auto-abort + reset when panel hides
@@ -390,6 +399,41 @@ export default function AgentPanel({ visible, onClose }: Props) {
       setFullscreen(false)
     }
   }, [visible])
+
+  // Global Esc handler: close history drawer first, else interrupt if busy.
+  // Two-press guard: first press shows "press Esc again", second press aborts.
+  useEffect(() => {
+    if (!visible) return
+    const handler = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      if (historyOpen) {
+        setHistoryOpen(false)
+        return
+      }
+      if (!busy) return
+      if (escConfirm) {
+        // Second press — confirm & abort
+        if (escTimerRef.current) clearTimeout(escTimerRef.current)
+        setEscConfirm(false)
+        abort()
+        return
+      }
+      // First press — show confirm prompt, arm 3s window
+      setEscConfirm(true)
+      if (escTimerRef.current) clearTimeout(escTimerRef.current)
+      escTimerRef.current = setTimeout(() => setEscConfirm(false), 3000)
+    }
+    window.addEventListener('keydown', handler)
+    return () => window.removeEventListener('keydown', handler)
+  }, [visible, historyOpen, busy, escConfirm, abort])
+
+  // Clear confirm when busy drops (task finished / aborted)
+  useEffect(() => {
+    if (!busy && escConfirm) {
+      if (escTimerRef.current) clearTimeout(escTimerRef.current)
+      setEscConfirm(false)
+    }
+  }, [busy, escConfirm])
 
   // ─────────── new session ───────────
   const newConversation = useCallback(() => {
@@ -513,6 +557,7 @@ export default function AgentPanel({ visible, onClose }: Props) {
                 onSend={send}
                 onAbort={abort}
                 busy={busy}
+                escConfirm={escConfirm}
                 disabledReason={isUsable ? undefined : notUsableReason}
                 providerLabel={providerLabel}
                 totalTokens={tokens}

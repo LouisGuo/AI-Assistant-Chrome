@@ -20,7 +20,10 @@ export const askUserTool: Tool<Args> = {
   name: 'ask_user',
   description:
     'Ask the user a clarifying question and WAIT for their answer before continuing. ' +
-    'Use ONLY when the goal is genuinely ambiguous (e.g. multiple reasonable interpretations). ' +
+    'Use when: (1) the goal is genuinely ambiguous (e.g. multiple reasonable interpretations), ' +
+    'or (2) after reasonable DOM exploration you still cannot find the key elements / values / states ' +
+    'needed to complete the task. In case (2), ask the user for the exact keyword, label, CSS class, ' +
+    'or manual operation steps that would help you locate the missing information. ' +
     'Prefer proceeding autonomously when defaults are obvious.',
   parameters: {
     type: 'object',

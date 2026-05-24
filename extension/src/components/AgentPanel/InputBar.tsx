@@ -6,6 +6,7 @@ interface Props {
   onSend: () => void
   onAbort: () => void
   busy: boolean
+  escConfirm?: boolean
   /** Disabled when configuration is missing (no apiKey, etc). */
   disabledReason?: string
   providerLabel: { model: string; vendor: string }
@@ -13,7 +14,7 @@ interface Props {
 }
 
 export default function InputBar({
-  value, onChange, onSend, onAbort, busy, disabledReason, providerLabel, totalTokens,
+  value, onChange, onSend, onAbort, busy, escConfirm, disabledReason, providerLabel, totalTokens,
 }: Props) {
   const ref = useRef<HTMLTextAreaElement>(null)
 
@@ -48,7 +49,9 @@ export default function InputBar({
           value={value}
           placeholder={disabledReason
             ? disabledReason
-            : (busy ? 'Working… press Esc to interrupt' : '输入调整内容进行调整，例如：请把显示的时间差改为小时格式')}
+            : (busy
+                ? (escConfirm ? 'Press Esc again to stop' : 'Working… Press Esc to stop')
+                : '输入调整内容进行调整，例如：请把显示的时间差改为小时格式')}
           onChange={e => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           disabled={busy || !!disabledReason}
@@ -71,7 +74,9 @@ export default function InputBar({
               <span className="agent-busy-dots">
                 <span /><span /><span /><span /><span />
               </span>
-              <span>esc interrupt</span>
+              <span className={escConfirm ? 'agent-esc-confirm' : ''}>
+                {escConfirm ? 'Press Esc again to stop' : 'esc interrupt'}
+              </span>
             </>
           )}
         </span>
