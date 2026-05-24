@@ -1,9 +1,10 @@
-import { useState, useRef, useEffect, useCallback } from 'react'
-import { useAppState } from './store'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useAppState, mergeWithDefaults } from './store'
 import { getAllScripts, requestPermission, saveHandleToIDB, selectDirectory } from './filesystem'
 import { generateNewScript } from './us-parser'
 import { uniqueId } from './utils'
 import { sendCheckFsConfigured } from '../services/message'
+import { readFile } from '../utils/script-fs'
 import Editor from './components/Editor/Editor'
 import type { CodeMirrorHandle } from './components/Editor/CodeMirror'
 import Sidebar from './components/Sidebar/Sidebar'
@@ -38,6 +39,18 @@ export default function App() {
     }
   }, [state.settings.theme_mode])
 
+  const loadSettingsFromDir = async (handle: FileSystemDirectoryHandle) => {
+    try {
+      const fileHandle = await handle.getFileHandle('settings.json')
+      const { content } = await readFile(fileHandle)
+      const parsed = JSON.parse(content)
+      const merged = mergeWithDefaults(parsed, { preserveApiKeys: true })
+      dispatch({ type: 'UPDATE_SETTINGS', settings: merged })
+    } catch {
+      // File doesn't exist or is invalid — use existing settings
+    }
+  }
+
   const initApp = async () => {
     const { loadSavedHandle } = await import('./filesystem')
     const handle = await loadSavedHandle()
@@ -52,6 +65,7 @@ export default function App() {
     setDirPath(handle.name)
 
     try {
+      await loadSettingsFromDir(handle)
       await loadScripts(handle)
       setAuthState('ready')
     } catch {
@@ -66,6 +80,7 @@ export default function App() {
       const granted = await requestPermission(state.dirHandle)
       if (granted) {
         setAuthState('ready')
+        await loadSettingsFromDir(state.dirHandle)
         await loadScripts(state.dirHandle)
       } else {
         dispatch({ type: 'ADD_NOTIFICATION', notification: { message: '权限被拒绝', type: 'error' } })
@@ -98,6 +113,7 @@ export default function App() {
       await saveHandleToIDB(handle)
       setDirPath(handle.name)
       setAuthState('ready')
+      await loadSettingsFromDir(handle)
       await loadScripts(handle)
       sendCheckFsConfigured().catch(() => {})
     } catch (e: any) {

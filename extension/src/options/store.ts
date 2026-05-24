@@ -134,7 +134,7 @@ export function getDefaultSettings(): Settings {
  * Remove sensitive fields (API keys) before persisting Settings to localStorage.
  * Keys live exclusively in chrome.storage.local via storage/secure.ts.
  */
-function sanitizeSettingsForLocalStorage(settings: Settings): Settings {
+export function sanitizeSettingsForLocalStorage(settings: Settings): Settings {
   const cloned: Settings = {
     ...settings,
     agent_providers: {
@@ -151,15 +151,16 @@ function sanitizeSettingsForLocalStorage(settings: Settings): Settings {
  * Merge persisted Settings with defaults, ensuring nested agent_providers
  * always have every provider id even if the persisted blob is older.
  */
-function mergeWithDefaults(saved: Partial<Settings>): Settings {
+export function mergeWithDefaults(saved: Partial<Settings>, options?: { preserveApiKeys?: boolean }): Settings {
   const defaults = getDefaultSettings()
   const merged: Settings = { ...defaults, ...saved }
+  const preserveApiKeys = options?.preserveApiKeys ?? false
   if (saved.agent_providers) {
     merged.agent_providers = {
-      openai: { ...defaults.agent_providers.openai, ...saved.agent_providers.openai, apiKey: '' },
-      anthropic: { ...defaults.agent_providers.anthropic, ...saved.agent_providers.anthropic, apiKey: '' },
-      gemini: { ...defaults.agent_providers.gemini, ...saved.agent_providers.gemini, apiKey: '' },
-      custom: { ...defaults.agent_providers.custom, ...saved.agent_providers.custom, apiKey: '' },
+      openai: { ...defaults.agent_providers.openai, ...saved.agent_providers.openai, apiKey: preserveApiKeys ? (saved.agent_providers.openai?.apiKey ?? '') : '' },
+      anthropic: { ...defaults.agent_providers.anthropic, ...saved.agent_providers.anthropic, apiKey: preserveApiKeys ? (saved.agent_providers.anthropic?.apiKey ?? '') : '' },
+      gemini: { ...defaults.agent_providers.gemini, ...saved.agent_providers.gemini, apiKey: preserveApiKeys ? (saved.agent_providers.gemini?.apiKey ?? '') : '' },
+      custom: { ...defaults.agent_providers.custom, ...saved.agent_providers.custom, apiKey: preserveApiKeys ? (saved.agent_providers.custom?.apiKey ?? '') : '' },
     }
   } else {
     merged.agent_providers = defaults.agent_providers
