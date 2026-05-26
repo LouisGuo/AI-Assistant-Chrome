@@ -40,30 +40,69 @@ Plasmo 在构建时将 `PLASMO_PUBLIC_*` 变量编译到 `src/constants/config.t
 
 ```
 extension/src/
-  background/          # Service Worker — 网络监听、导航监听、角标、脚本执行、LLM fetch 桥
-  contents/            # 注入页面的内容脚本
-    ai-assistant.tsx   # React 浮动面板（主 UI）
-    script-loader.ts   # 自动匹配并执行本地脚本
-  components/          # React UI 组件
-    AssistantPanel/    # 普通模式浮窗（OpenCode 后端，将被替代）
-    AgentPanel/        # AI 高级模式浮窗（opencode terminal 风格）
-    ElementPicker/ NetworkMonitor/ RefTag/ ScriptLibrary/
-  options/             # 选项页 — 脚本管理器 + CodeMirror 编辑器 + Settings
-  services/            # AI API（SSE 流式）、消息 RPC、存储封装、网络 buffer
-  agent/               # AI 高级模式（Agent Mode）
-    providers/         # LLMProvider 抽象（OpenAI 兼容、Anthropic/Gemini stub）
-    tools/             # 通用工具基础设施（types / registry）
-    agent-mode/        # Agent 模式专属：system-prompt、tools、presets
-    loop.ts            # 通用中性化 ReAct 循环（未来普通模式可复用）
-    session.ts         # 纯数据 session
-    token-budget.ts    # token 估算与压缩
-    history.ts         # chrome.storage.local 会话持久化
-  storage/             # 敏感配置存储（API Key 经 base64 混淆写入 chrome.storage.local）
-  utils/               # File System Access、匹配模式、选择器、缓存、DOM walker
-  types/               # 共享 TypeScript 类型
-  prompts/             # 普通模式提示词模板
-  styles/              # CSS 文件，通过 Plasmo 的 data-text: 前缀导入
-  constants/           # 编译时从环境变量注入的配置
+  background/            # Service Worker — 网络监听、导航监听、角标、脚本执行、LLM fetch 桥
+    messages/            # 12 个 plasmo messaging 消息处理器
+    llm-fetch-bridge.ts  # 通过 chrome.runtime.connect 端口转发 LLM fetch 流
+  contents/              # 注入页面的内容脚本
+    ai-assistant.tsx     # React 浮动面板（主 UI）
+    script-loader.ts     # 自动匹配并执行本地脚本
+  components/            # React UI 组件
+    AssistantPanel/      # 普通模式浮窗（OpenCode 后端）
+    AgentPanel/          # AI 高级模式浮窗（opencode terminal 风格）
+      AskUserCard/ HistoryDrawer/ InitialView/ InputBar/
+      MarkdownRenderer/ MessageBlock/ StatusBar/ TerminalView/
+      ToolCallCard/ types.ts useAgentSettings.ts
+    ElementPicker/       # DOM 元素详情面板
+    NetworkMonitor/      # 网络请求监控 + 页面存储预览
+    RefTag/              # 引用标签、历史标签页
+    ScriptLibrary/       # 面板内脚本库
+  hooks/                 # 自定义 React Hooks (7 个)
+    useDraggable.ts      # 面板拖拽
+    useElementIndexer.ts # Agent 工具的元素编号覆盖层
+    useElementPicker.ts  # DOM 元素选取模式
+    useNetworkMonitor.ts # 网络监控注入与数据收集
+    usePacedValue.ts     # 流式文本打字机效果
+    useRefMarkers.ts     # 引用元素浮动标记
+    useScriptActions.ts  # AI 生成、运行、保存、修改、下载脚本
+  options/               # 选项页 — 脚本管理器 + CodeMirror 编辑器 + Settings
+  services/              # 服务层
+    ai-api.ts            # OpenCode AI API（创建会话 → SSE 流式接收）
+    network-buffer.ts    # 全局网络请求缓冲区单例
+    message.ts           # Content ↔ Background 类型安全消息通信
+    message-hooks.ts     # chrome.runtime.onMessage 的 React Hook 封装
+    server-api.ts        # 服务端脚本列表 / 内容获取
+    storage.ts           # chrome.storage.local 脚本库 CRUD
+  agent/                 # AI 高级模式（Agent Mode）
+    providers/           # LLMProvider 抽象（OpenAI 兼容实现、Anthropic/Gemini stub）
+      types.ts           # 统一接口定义（chat/ping）、StreamChunk 类型
+      openai.ts          # OpenAI 兼容 provider（覆盖 GPT/DeepSeek/Kimi/SiliconFlow/智谱/vLLM 等）
+      anthropic.ts       # Anthropic stub
+      gemini.ts          # Gemini stub
+      transport.ts       # 统一流式 HTTP 传输（direct fetch / background 端口转发）
+      index.ts           # Provider 工厂 createProvider()
+    tools/               # 通用工具基础设施（types / registry）
+    agent-mode/          # Agent 模式专属封装
+      presets.ts         # runAgentMode() 配置入口
+      system-prompt.ts   # Agent 系统提示词
+      tools/             # 10 个 Agent 工具（含快照缓存）
+    loop.ts              # 通用中性化 ReAct 循环（未来普通模式可复用）
+    session.ts           # 纯数据 AgentSession
+    token-budget.ts      # token 估算与压缩
+    history.ts           # chrome.storage.local 会话持久化
+  storage/               # 敏感配置存储（API Key 经 XOR+base64 混淆写入 chrome.storage.local）
+  utils/                 # 工具函数 (15 个)
+    dom-walker.ts        # DOM 遍历器 — 交互元素编号索引（page_snapshot 工具核心）
+    script-fs.ts         # File System Access API 封装
+    element-meta.ts      # DOM 元素元数据提取
+    highlight.ts         # highlight.js 导入封装
+    html-cleaner.ts      # HTML 清洁（减小 LLM 上下文体积）
+    json-parser.ts       # JSON 解析辅助
+  types/                 # 共享 TypeScript 类型 (5 个)
+  prompts/               # 提示词模板 (8 个)
+    dom-explore.ts       # DOM 探索提示词
+    html-inspire.ts      # HTML 灵感提示词
+  styles/                # CSS 文件，通过 Plasmo 的 data-text: 前缀导入 (7 个)
+  constants/             # 编译时从环境变量注入的配置
 ```
 
 ## 关键架构要点
@@ -73,6 +112,9 @@ extension/src/
 - **LLM fetch 长连接桥**：`background/llm-fetch-bridge.ts` 通过 `chrome.runtime.onConnect` 监听 `llm-fetch` 端口，把 fetch body 以 base64 chunk 流回 content。仅在用户切到 `agent_transport: 'background'` 时使用；默认 `direct` 由 content/options 端直接 fetch。
 - **路径别名**：`@/*` → `src/*`（在 `tsconfig.json` 中配置）。
 - **Content Script 中的 CSS** 必须使用 Plasmo 的 `data-text:` 导入语法（参见 `contents/ai-assistant.tsx`）。
+- **`network-buffer.ts`**：全局单例存储最近 200 条网络请求，供 Agent Mode 的 `list_network_requests` 工具查询。
+- **`dom-walker.ts`**：遍历页面 DOM 树，为可交互元素编号生成形如 `[42] button "登录"` 的索引，是 `page_snapshot` 工具的核心实现。通过 `ua-id` 属性标记已索引元素。
+- **新增依赖**：`marked`（Markdown → HTML 渲染）、`dompurify`（HTML 安全净化）、`highlight.js`（ToolCallCard 代码高亮）。
 - **无测试、无 Lint 配置、无 CI**。TypeScript 开启了 `strict: true`，但仅通过编辑器 / `tsc --noEmit` 检查。
 - **File System Access API** 需要 Chrome 119+。目录句柄持久化在 IndexedDB 中。
 - 构建产物输出到 `extension/build/chrome-mv3-dev/`（开发）和 `extension/build/chrome-mv3-prod/`（生产）。
@@ -81,7 +123,7 @@ extension/src/
 
 浏览器端 ReAct Agent，**不依赖 OpenCode 后端**。用户在选项页"AI 高级模式"配置自己的 OpenAI 兼容供应商即可使用。
 
-入口：AssistantPanel 顶栏 ⚡ 图标 → 打开 AgentPanel（opencode terminal 风格浮窗）。
+入口：AssistantPanel 顶栏「高级模式」按钮 → 打开 AgentPanel（opencode terminal 风格浮窗）。
 
 设计要点：
 

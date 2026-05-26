@@ -2,9 +2,18 @@
 
 Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就能生成 Tampermonkey 用户脚本——无需编程基础。内置本地脚本管理器，支持编辑、保存、自动运行，完全取代 Tampermonkey。
 
+内置两种 AI 模式：**普通模式**（依赖 OpenCode 后端生成脚本）和 **AI 高级模式**（浏览器端 ReAct Agent，使用你自己的 OpenAI 兼容 API Key 直接在页面上操作 DOM、监控网络、读写存储）。
+
 ## 功能特性
 
-### AI 脚本生成
+### AI 高级模式（Agent Mode）
+- **浏览器端 ReAct Agent** — 不依赖任何后端，只需在设置中填入你自有供应商的 API Key（兼容 OpenAI/DeepSeek/Kimi/SiliconFlow/智谱等）
+- **10 个内置工具**：页面快照、元素查询、文本读取、网络请求列表、页面存储读取（自动执行）、点击元素、填写输入、执行脚本、保存用户脚本（需审批）
+- **工具审批 UX** — 写操作工具在原位显示 Approve/Reject 按钮，不弹模态框
+- **流式 UI** — opencode terminal 风格浮窗，Markdown 渲染 + 打字机效果 + 代码高亮
+- **历史会话** — 左侧抽屉可恢复任意历史会话继续对话（最多 50 条）
+
+### AI 脚本生成（普通模式）
 - **自然语言生成脚本** — 用中文描述需求，AI 通过 SSE 流式生成完整的 `.user.js` 用户脚本
 - **多轮迭代调整** — 基于已有脚本持续对话调整，AI 先总结脚本功能再接受修改指令
 - **一键运行** — 生成的脚本可在当前页面即时执行，即时生效
@@ -57,22 +66,53 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 │       │   ├── navigation-listener.ts # SPA 路由变化检测
 │       │   ├── badge-manager.ts       # 扩展角标管理
 │       │   ├── script-executor.ts     # MAIN world 脚本执行、网络监控注入
-│       │   └── messages/             # 11 个 Background 消息处理器
+│       │   ├── llm-fetch-bridge.ts    # LLM fetch 长连接桥（background 模式）
+│       │   └── messages/             # 12 个 Background 消息处理器
 │       ├── contents/              # Content Scripts (页面注入)
 │       │   ├── ai-assistant.tsx   # React 助手浮窗主入口
 │       │   └── script-loader.ts   # 页面加载时自动匹配并执行本地脚本
 │       ├── components/            # React UI 组件
-│       │   ├── AssistantPanel/    # 主面板：输入、生成、输出、操作按钮
-│       │   ├── ElementPicker/     # DOM 元素详情面板 (outerHTML/innerHTML/文本/属性/定位/截图)
-│       │   ├── NetworkMonitor/    # 网络请求监控对话框 + 页面存储数据预览
-│       │   ├── ScriptLibrary/     # 面板内脚本库 (当前页面匹配脚本)
-│       │   └── RefTag/            # 引用标签、引用命名对话框、历史标签页
-│       ├── hooks/                 # 自定义 React Hooks
+│       │   ├── AssistantPanel/    # 普通模式浮窗（OpenCode 后端）
+│       │   ├── AgentPanel/        # AI 高级模式浮窗（opencode terminal 风格）
+│       │   │   ├── AskUserCard.tsx    # 用户确认卡片
+│       │   │   ├── HistoryDrawer.tsx  # 历史会话侧边抽屉
+│       │   │   ├── InitialView.tsx    # 初始欢迎页
+│       │   │   ├── InputBar.tsx       # 输入栏 + 发送/中断
+│       │   │   ├── MarkdownRenderer.tsx # Markdown 渲染
+│       │   │   ├── MessageBlock.tsx   # 消息块（用户/助手）
+│       │   │   ├── StatusBar.tsx      # token 用量状态栏
+│       │   │   ├── TerminalView.tsx   # 可滚动对话流
+│       │   │   ├── ToolCallCard.tsx   # 工具调用卡片（含审批按钮）
+│       │   │   └── types.ts / useAgentSettings.ts
+│       │   ├── ElementPicker/    # DOM 元素详情面板 (outerHTML/innerHTML/文本/属性/定位/截图)
+│       │   ├── NetworkMonitor/   # 网络请求监控对话框 + 页面存储数据预览
+│       │   ├── ScriptLibrary/    # 面板内脚本库 (当前页面匹配脚本)
+│       │   └── RefTag/           # 引用标签、引用命名对话框、历史标签页
+│       ├── hooks/                 # 自定义 React Hooks (7 个)
 │       │   ├── useScriptActions.ts    # AI 生成、运行、保存、修改、下载脚本
 │       │   ├── useElementPicker.ts    # DOM 元素选取模式
+│       │   ├── useElementIndexer.ts   # Agent 工具的元素编号覆盖层
 │       │   ├── useNetworkMonitor.ts   # 网络监控注入与数据收集
+│       │   ├── usePacedValue.ts       # 流式文本打字机效果
 │       │   ├── useRefMarkers.ts       # 引用元素浮动标记
 │       │   └── useDraggable.ts        # 面板拖拽
+│       ├── agent/                 # AI 高级模式（Agent Mode）
+│       │   ├── providers/         # LLMProvider 抽象层
+│       │   │   ├── types.ts       # 统一接口 (chat/ping)、StreamChunk 类型
+│       │   │   ├── openai.ts      # OpenAI 兼容 provider (GPT/DeepSeek/Kimi 等)
+│       │   │   ├── anthropic.ts   # Anthropic stub
+│       │   │   ├── gemini.ts      # Gemini stub
+│       │   │   ├── transport.ts   # 统一 HTTP 传输 (direct/background)
+│       │   │   └── index.ts       # Provider 工厂
+│       │   ├── tools/             # 通用工具基础设施 (types/registry)
+│       │   ├── agent-mode/        # Agent 模式专属
+│       │   │   ├── presets.ts     # runAgentMode() 配置入口
+│       │   │   ├── system-prompt.ts # Agent 系统提示词
+│       │   │   └── tools/         # 10 个 Agent 工具
+│       │   ├── loop.ts            # 通用中性化 ReAct 循环
+│       │   ├── session.ts         # 纯数据 AgentSession
+│       │   ├── token-budget.ts    # token 估算与压缩
+│       │   └── history.ts         # chrome.storage.local 会话持久化
 │       ├── options/               # Options Page (本地脚本管理器)
 │       │   ├── App.tsx            # 主应用：启动序列、状态管理
 │       │   ├── index.tsx          # 入口组件
@@ -83,27 +123,34 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 │       │   └── components/        # 子组件
 │       │       ├── Sidebar/       # 脚本列表侧边栏 (搜索、排序、新建、启用/禁用)
 │       │       ├── Editor/        # CodeMirror 编辑器 + 保存/删除/下载操作
-│       │       ├── Settings/      # 设置面板 (编辑器偏好、主题、文件夹选择)
+│       │       ├── Settings/      # 设置面板 (Agent 供应商配置、编辑器偏好、主题)
 │       │       ├── Notification.tsx   # Toast 通知
 │       │       └── ...            # ModalWrapper, Dropdown, Toggle, IconButton 等
 │       ├── services/              # 服务层
 │       │   ├── ai-api.ts          # OpenCode AI API (创建会话 → SSE 流式接收)
 │       │   ├── message.ts         # Content ↔ Background 类型安全消息通信
 │       │   ├── message-hooks.ts   # chrome.runtime.onMessage 的 React Hook 封装
-│       │   ├── storage.ts         # @plasmohq/storage 本地键值存储
+│       │   ├── storage.ts         # chrome.storage.local 脚本库 CRUD
+│       │   ├── network-buffer.ts  # 全局网络请求缓冲区单例 (Agent 工具消费)
 │       │   └── server-api.ts      # 服务端脚本列表 / 内容获取
 │       ├── prompts/               # AI 提示词模板
 │       │   ├── script-system.ts   # 脚本生成系统提示词
 │       │   ├── script-create.ts   # 新建脚本用户消息构建
 │       │   ├── script-modify.ts   # 修改脚本系统提示词 + 用户消息构建
 │       │   ├── script-summary.ts  # 脚本功能总结消息构建
+│       │   ├── dom-explore.ts     # DOM 探索提示词
+│       │   ├── html-inspire.ts    # HTML 灵感提示词
 │       │   └── utils.ts           # 引用上下文格式化
-│       ├── utils/                 # 工具函数 (11 个)
+│       ├── utils/                 # 工具函数 (15 个)
 │       │   ├── script-fs.ts       # File System Access API 封装 (目录选择、读写、删除)
+│       │   ├── dom-walker.ts      # DOM 遍历器 — 交互元素编号索引
+│       │   ├── element-meta.ts    # DOM 元素元数据提取 (唯一选择器、XPath)
+│       │   ├── highlight.ts       # highlight.js 导入封装
+│       │   ├── html-cleaner.ts    # HTML 清洁（减小 LLM 上下文体积）
+│       │   ├── json-parser.ts     # JSON 解析辅助
 │       │   ├── script-cache.ts    # 本地脚本列表缓存
 │       │   ├── script-helpers.ts  # 脚本提取与解析
 │       │   ├── match-pattern.ts   # @match / @include URL 匹配
-│       │   ├── element-meta.ts    # DOM 元素元数据提取 (唯一选择器、XPath)
 │       │   ├── selector.ts        # CSS 选择器生成
 │       │   ├── resource-classify.ts  # 网络请求资源类型分类
 │       │   ├── fs-cache.ts        # 文件系统句柄缓存
@@ -116,8 +163,8 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 │       │   ├── ref.ts             # 引用数据、元素元数据、历史记录
 │       │   ├── network.ts         # 网络请求、资源类型
 │       │   └── storage.ts         # Cookie / Storage 数据
-│       ├── styles/                # CSS 样式 (panel, network, element-picker, storage)
-│       └── constants/             # 常量配置
+│       ├── styles/                # CSS 样式 (7 个，含 agent-panel, markdown 等)
+│       └── constants/             # 常量配置 (编译时从环境变量注入)
 ├── site/                          # 产品介绍网站
 │   ├── index.html                 # 主页面 (TailwindCSS)
 │   ├── index_dist.html            # 合并资源后的单文件版本
@@ -135,11 +182,14 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 |------|------|
 | 扩展框架 | [Plasmo](https://docs.plasmo.com/) v0.90.5 (React + TypeScript) |
 | UI | React 18 + 自定义 CSS + CodeMirror 5 |
+| Markdown | `marked` + `dompurify`（安全渲染）+ `highlight.js`（代码高亮） |
 | 语言 | TypeScript 5.8 |
 | 浏览器 API | Chrome Manifest V3 (Service Worker + Content Script + Options Page) |
 | 消息通信 | `@plasmohq/messaging` (类型安全 RPC) + `chrome.runtime.onMessage` |
 | 本地存储 | `@plasmohq/storage` + Chrome Storage API + IndexedDB (目录句柄持久化) + File System Access API |
-| AI 后端 | 自定义 OpenCode 服务 (HTTP Basic Auth + SSE 流式响应) |
+| AI 普通模式 | OpenCode 服务 (HTTP Basic Auth + SSE 流式响应) |
+| AI 高级模式 | 浏览器端 ReAct Agent — OpenAI 兼容 API (GPT/DeepSeek/Kimi/SiliconFlow/智谱等) |
+| API Key 存储 | XOR + base64 混淆写入 `chrome.storage.local` |
 | 构建 | Plasmo + Post-build 脚本 |
 
 ## 安装方法
@@ -183,6 +233,22 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 
 首次生成后，输入框切换为调整模式，可输入修改需求继续迭代，例如：`请把显示的时间差改为小时格式`。点击历史标签页可恢复之前的生成结果。
 
+### AI 高级模式（Agent Mode）
+
+1. 打开助手面板，点击顶栏的 **「高级模式」** 按钮切换到 Agent 模式
+2. 首次使用需在 **设置**（右键扩展图标 → 选项 → 齿轮图标）中配置：
+   - 选择供应商（OpenAI 兼容列表）
+   - 填入 Base URL（API 端点地址）
+   - 填入 API Key
+   - 选择模型名称
+   - 可选调整 Max Steps、Token Budget、传输模式
+   - 点击 **测试连接** 验证连通性
+3. 在输入框中用自然语言描述任务，例如：`帮我统计当前页面有多少个输入框`
+4. Agent 会自主调用工具（页面快照、元素查询等）完成任务
+5. 写操作工具会在卡片内显示 **Approve/Reject** 按钮，点击确认后执行
+6. 点击左侧 **历史图标** 可打开会话历史抽屉，恢复任意历史会话继续对话
+7. 点击 **×** 或 **停止按钮** 可随时中断 Agent 运行
+
 ### 管理脚本 (Options Page)
 
 右键扩展图标 → **选项**，或面板中点击设置图标进入脚本管理器：
@@ -191,7 +257,7 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 - **编辑脚本**：CodeMirror 编辑器支持语法高亮、Cmd+S 保存；修改 `@name` 后自动重命名文件
 - **启用/禁用**：点击侧边栏开关切换脚本是否生效
 - **搜索排序**：搜索框快速定位脚本，下拉菜单按名称 / 修改时间排序
-- **设置**：齿轮图标进入设置，可调整编辑器偏好、主题模式（自动/明亮/暗黑）、切换脚本文件夹
+- **设置**：齿轮图标进入设置，可配置 Agent Mode 供应商信息（供应商/Base URL/API Key/模型/传输模式等）或调整编辑器偏好、主题模式（自动/明亮/暗黑）、切换脚本文件夹
 - **下载/删除**：编辑器工具栏提供下载和删除按钮
 
 ### 面板内脚本库
