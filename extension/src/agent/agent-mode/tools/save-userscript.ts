@@ -5,9 +5,8 @@
  *
  * Write tool, REQUIRES user approval by default.
  *
- * The filename is derived from the @name metadata in the script content
- * when the caller does not provide one explicitly (matching the behavior of
- * the existing manual save flow).
+ * The filename is always derived from the // @name metadata in the script
+ * content, matching the behavior of the AI popup's "Save" button.
  */
 
 import type { Tool } from '@/agent/tools/types'
@@ -17,13 +16,8 @@ import { extractScriptName } from '@/utils/script-helpers'
 interface Args {
   /** Full UserScript source including the ==UserScript== metadata block. */
   content: string
-  /** Optional filename. Auto-derived from `// @name ...` when omitted. */
+  /** Ignored — filename is always derived from @name in the script content. */
   filename?: string
-}
-
-function sanitizeFilename(name: string): string {
-  // Allow letters, digits, dots, dashes, underscores, parens and CJK. Strip path separators.
-  return name.replace(/[\/\\:*?"<>|]/g, '_').trim()
 }
 
 export const saveUserscriptTool: Tool<Args> = {
@@ -62,10 +56,7 @@ export const saveUserscriptTool: Tool<Args> = {
       }
     }
 
-    let filename = args.filename && args.filename.trim()
-      ? sanitizeFilename(args.filename.trim())
-      : extractScriptName(args.content)
-    if (!filename.endsWith('.user.js')) filename = filename.replace(/\.js$/, '') + '.user.js'
+    const filename = extractScriptName(args.content)
 
     let res
     try {

@@ -1,10 +1,23 @@
 import { useCallback } from 'react'
-import { callOpenCodeAPI } from '@/services/ai-api'
+import { createProvider } from '@/agent/providers'
+import { AgentSession } from '@/agent/session'
+import { upsertSession } from '@/agent/history'
 import { sendExecuteInMainWorld, sendSaveLocalScript, sendOpenOptionsPage } from '@/services/message'
 import { extractScriptFromContent, extractScriptName } from '@/utils/script-helpers'
 import { invalidateScriptCache } from '@/utils/script-cache'
 import { SCRIPT_CREATION_SYSTEM, SCRIPT_MODIFY_SYSTEM, buildCreateUserMessage, buildModifyUserMessage, buildSummarizeUserMessage } from '@/prompts'
 import type { RefData, HistoryItem } from '@/types/ref'
+import type { TransportMode } from '@/agent/providers/types'
+
+interface ProviderConfig {
+  providerId: string
+  baseURL: string
+  apiKey: string
+  model: string
+  transport: TransportMode
+  temperature: number
+  tokenBudget: number
+}
 
 interface UseScriptActionsParams {
   inputValue: string
@@ -32,6 +45,9 @@ interface UseScriptActionsParams {
   setIsSaving: (v: boolean) => void
   removeRefMarker: (refId: string) => void
   showNotificationMsg: (msg: string) => void
+  providerConfig: ProviderConfig | null
+  providerReady: boolean
+  sessionRef: React.MutableRefObject<AgentSession | null>
 }
 
 export function useScriptActions({
@@ -39,6 +55,7 @@ export function useScriptActions({
   setIsGenerating, setOutputVisible, setOutputText, setOutputError, setHistoryItems, setCurrentHistoryTabIndex,
   setCurrentScript, setSessionId, setScriptFileVisible, setIsFirstGeneration, setInputValue, setRefs,
   setIsModifyingScript, isSaving, setIsSaving, removeRefMarker, showNotificationMsg,
+  providerConfig, providerReady, sessionRef,
 }: UseScriptActionsParams) {
 
   const handleGenerate = useCallback(async () => {
@@ -47,11 +64,17 @@ export function useScriptActions({
       alert(isFirstGeneration ? '请输入你的需求' : '请输入调整内容')
       return
     }
+
+    if (!providerReady || !providerConfig) {
+      alert('请先在选项页的「AI 高级模式」中配置 API Key')
+      return
+    }
+
     const currentRefsData = [...refs]
     const itemText = prompt
     const itemType = isFirstGeneration ? '需求' : '调整'
     const existingScript = scriptFileVisible ? (currentScript || '') : ''
-    const isReusingSession = !!(existingScript && existingScript.length > 0 && sessionId)
+    const isReusingSession = !!(existingScript && existingScript.length > 0 && sessionRef.current)
 
     setIsGenerating(true)
     setOutputVisible(true)
@@ -91,11 +114,62 @@ export function useScriptActions({
     setInputValue('')
 
     try {
-      const result = await callOpenCodeAPI(systemPrompt, userMessage, isReusingSession ? sessionId : null, (text) => { setOutputText(text) })
-      const extractedScript = extractScriptFromContent(result.content)
+      const provider = createProvider({
+        id: providerConfig.providerId as any,
+        baseURL: providerConfig.baseURL,
+        apiKey: providerConfig.apiKey,
+        model: providerConfig.model,
+        transport: providerConfig.transport,
+      })
+
+      let session = sessionRef.current
+      if (!session) {
+        session = new AgentSession({
+          systemPrompt,
+          model: providerConfig.model,
+          temperature: providerConfig.temperature,
+          tokenBudget: providerConfig.tokenBudget,
+          mode: 'normal',
+        })
+        sessionRef.current = session
+      } else if (session.messages[0]?.role === 'system') {
+        session.messages[0] = { role: 'system', content: systemPrompt }
+      }
+
+      session.pushUserMessage(userMessage)
+      session.finished = false
+
+      const ctrl = new AbortController()
+      let fullContent = ''
+
+      const chatMessages = session.messagesForToollessChat()
+
+      for await (const chunk of provider.chat({
+        messages: chatMessages,
+        tools: [],
+        model: providerConfig.model,
+        temperature: providerConfig.temperature,
+        stream: true,
+        signal: ctrl.signal,
+      })) {
+        if (chunk.type === 'text') {
+          fullContent += chunk.delta
+          setOutputText(fullContent)
+        } else if (chunk.type === 'done') {
+          if (chunk.finishReason === 'error' && chunk.error) {
+            throw new Error(chunk.error)
+          }
+        }
+      }
+
+      session.pushAssistantMessage({ content: fullContent })
+      session.finished = true
+
+      try { upsertSession(session.snapshot()) } catch {}
+
+      const extractedScript = extractScriptFromContent(fullContent)
       setCurrentScript(extractedScript)
-      setSessionId(result.sessionId)
-      if (extractedScript) setScriptFileVisible(true)
+      setSessionId(session.id)
       if (isFirstGeneration) setIsFirstGeneration(false)
       const updatedItems = [...newHistoryItems]
       updatedItems[currentHistoryIndex] = { ...updatedItems[currentHistoryIndex], status: 'success' }
@@ -110,7 +184,7 @@ export function useScriptActions({
     } finally {
       setIsGenerating(false)
     }
-  }, [inputValue, isFirstGeneration, refs, scriptFileVisible, currentScript, sessionId, historyItems, removeRefMarker, setHistoryItems, setCurrentHistoryTabIndex, setIsGenerating, setOutputVisible, setOutputText, setCurrentScript, setSessionId, setScriptFileVisible, setIsFirstGeneration, setInputValue, setRefs])
+  }, [inputValue, isFirstGeneration, refs, currentScript, historyItems, removeRefMarker, setHistoryItems, setCurrentHistoryTabIndex, setIsGenerating, setOutputVisible, setOutputText, setCurrentScript, setSessionId, setScriptFileVisible, setIsFirstGeneration, setInputValue, setRefs, providerConfig, providerReady, sessionRef])
 
   const handleRunScript = useCallback(async (code?: string) => {
     const scriptToRun = code || currentScript
@@ -154,6 +228,7 @@ export function useScriptActions({
       if (result.success) {
         invalidateScriptCache()
         showNotificationMsg('脚本已保存到本地目录: ' + scriptName)
+        setScriptFileVisible(true)
         const updatedItems = [...newHistoryItems]
         updatedItems[currentHistoryIndex] = { ...updatedItems[currentHistoryIndex], status: 'success' }
         setHistoryItems(updatedItems)
@@ -176,7 +251,7 @@ export function useScriptActions({
     } finally {
       setIsSaving(false)
     }
-  }, [currentScript, showNotificationMsg, historyItems, setHistoryItems, setCurrentHistoryTabIndex, setIsSaving])
+  }, [currentScript, showNotificationMsg, historyItems, setHistoryItems, setCurrentHistoryTabIndex, setIsSaving, setScriptFileVisible])
 
   const handleDownloadScript = useCallback(() => {
     const script = currentScript
@@ -192,6 +267,11 @@ export function useScriptActions({
   }, [currentScript, showNotificationMsg])
 
   const handleModifyScript = useCallback(async (scriptContent: string, scriptName: string) => {
+    if (!providerReady || !providerConfig) {
+      alert('请先在选项页的「AI 高级模式」中配置 API Key')
+      return
+    }
+
     const resetFn = () => {
       setHistoryItems([])
       setCurrentHistoryTabIndex(0)
@@ -204,18 +284,62 @@ export function useScriptActions({
       setOutputText('')
       setScriptFileVisible(false)
       setRefs([])
+      sessionRef.current = null
     }
     resetFn()
     setCurrentScript(scriptContent)
-    setScriptFileVisible(true)
     setIsModifyingScript(true)
     setIsGenerating(true); setOutputVisible(true); setOutputError(false); setOutputText('正在连接AI模型总结脚本功能...')
-    const newHistoryItems = [{ type: '需求' as const, text: scriptName, refsData: [] as RefData[], status: 'loading' as const }]
+    const newHistoryItems: HistoryItem[] = [{ type: '需求' as const, text: scriptName, refsData: [] as RefData[], status: 'loading' as const }]
     setHistoryItems(newHistoryItems)
     const idx = 0
     try {
-      const result = await callOpenCodeAPI(SCRIPT_CREATION_SYSTEM, buildSummarizeUserMessage(scriptContent), null, (text) => setOutputText(text))
-      setSessionId(result.sessionId)
+      const provider = createProvider({
+        id: providerConfig.providerId as any,
+        baseURL: providerConfig.baseURL,
+        apiKey: providerConfig.apiKey,
+        model: providerConfig.model,
+        transport: providerConfig.transport,
+      })
+
+      const session = new AgentSession({
+        systemPrompt: SCRIPT_CREATION_SYSTEM,
+        model: providerConfig.model,
+        temperature: providerConfig.temperature,
+        tokenBudget: providerConfig.tokenBudget,
+        mode: 'normal',
+      })
+      sessionRef.current = session
+
+      session.pushUserMessage(buildSummarizeUserMessage(scriptContent))
+
+      const ctrl = new AbortController()
+      let fullContent = ''
+
+      for await (const chunk of provider.chat({
+        messages: session.messages,
+        tools: [],
+        model: providerConfig.model,
+        temperature: providerConfig.temperature,
+        stream: true,
+        signal: ctrl.signal,
+      })) {
+        if (chunk.type === 'text') {
+          fullContent += chunk.delta
+          setOutputText(fullContent)
+        } else if (chunk.type === 'done') {
+          if (chunk.finishReason === 'error' && chunk.error) {
+            throw new Error(chunk.error)
+          }
+        }
+      }
+
+      session.pushAssistantMessage({ content: fullContent })
+      session.finished = true
+
+      try { upsertSession(session.snapshot()) } catch {}
+
+      setSessionId(session.id)
       const updated = [...newHistoryItems]; updated[idx] = { ...updated[idx], status: 'success' }
       setHistoryItems(updated)
       showNotificationMsg('脚本功能已总结，请输入调整内容')
@@ -225,7 +349,7 @@ export function useScriptActions({
       const updated = [...newHistoryItems]; updated[idx] = { ...updated[idx], status: 'error' }
       setHistoryItems(updated)
     } finally { setIsGenerating(false); setIsModifyingScript(false) }
-  }, [historyItems, showNotificationMsg, setHistoryItems, setCurrentHistoryTabIndex, setCurrentScript, setSessionId, setIsFirstGeneration, setIsGenerating, setInputValue, setOutputVisible, setOutputText, setScriptFileVisible, setRefs, setIsModifyingScript])
+  }, [historyItems, showNotificationMsg, setHistoryItems, setCurrentHistoryTabIndex, setCurrentScript, setSessionId, setIsFirstGeneration, setIsGenerating, setInputValue, setOutputVisible, setOutputText, setScriptFileVisible, setRefs, setIsModifyingScript, providerConfig, providerReady, sessionRef])
 
   return { handleGenerate, handleRunScript, handleSaveToServer, handleDownloadScript, handleModifyScript }
 }

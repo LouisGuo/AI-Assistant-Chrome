@@ -1,7 +1,8 @@
-import { useState, useRef, useCallback, useEffect } from 'react'
+import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { useDraggable } from '@/hooks/useDraggable'
 import { useRefMarkers } from '@/hooks/useRefMarkers'
 import { useScriptActions } from '@/hooks/useScriptActions'
+import { useAgentSettings } from '@/hooks/useAgentSettings'
 import { useNetworkMonitor } from '@/hooks/useNetworkMonitor'
 import { useElementPicker } from '@/hooks/useElementPicker'
 import { useMessageListener } from '@/services/message-hooks'
@@ -12,7 +13,10 @@ import { escapeHtml } from '@/utils/escape'
 import { extractScriptName } from '@/utils/script-helpers'
 import { getElementMeta } from '@/utils/element-meta'
 import { cleanHtmlForLLM } from '@/utils/html-cleaner'
-import { callOpenCodeAPI } from '@/services/ai-api'
+import { createProvider } from '@/agent/providers'
+import { AgentSession } from '@/agent/session'
+import { upsertSession } from '@/agent/history'
+import { sessionToHistoryItems, getLatestOutputText, getLatestScript, hasSavedScript } from '@/utils/session-history'
 import { HTML_INSPIRE_SYSTEM, buildHtmlInspireUserMessage, parseHtmlInspireResult } from '@/prompts/html-inspire'
 import type { RefData, HistoryItem, ElementMeta } from '@/types/ref'
 import type { NetworkRequest } from '@/types/network'
@@ -66,6 +70,24 @@ export default function AssistantPanel() {
   const [isExploring, setIsExploring] = useState(false)
   const [agentPanelVisible, setAgentPanelVisible] = useState(false)
 
+  const { settings, activeApiKey, isUsable, loading: settingsLoading } = useAgentSettings()
+  const sessionRef = useRef<AgentSession | null>(null)
+
+  const providerConfig = useMemo(() => {
+    if (!isUsable || settingsLoading) return null
+    const cfg = settings.agent_providers[settings.agent_provider]
+    if (!cfg) return null
+    return {
+      providerId: settings.agent_provider,
+      baseURL: cfg.baseURL || '',
+      apiKey: activeApiKey,
+      model: cfg.model || '',
+      transport: settings.agent_transport,
+      temperature: settings.agent_temperature ?? 0.7,
+      tokenBudget: settings.agent_token_budget ?? 100000,
+    }
+  }, [isUsable, settingsLoading, settings, activeApiKey])
+
   useEffect(() => {
     if (outputRef.current) {
       outputRef.current.scrollTop = outputRef.current.scrollHeight
@@ -104,6 +126,7 @@ export default function AssistantPanel() {
     setCurrentScript, setSessionId, setScriptFileVisible, setIsFirstGeneration, setInputValue, setRefs,
     setIsModifyingScript, removeRefMarker, showNotificationMsg,
     isSaving, setIsSaving,
+    providerConfig, providerReady: isUsable && !settingsLoading, sessionRef,
   })
 
   const addDomRef = useCallback((el: Element, tab: string, content: string, meta: ElementMeta) => {
@@ -135,6 +158,11 @@ export default function AssistantPanel() {
     const prompt = inputValue.trim()
     if (!prompt) { showNotificationMsg('请先输入功能描述'); return }
 
+    if (!isUsable || !providerConfig) {
+      showNotificationMsg('请先在选项页的「AI 高级模式」中配置 API Key')
+      return
+    }
+
     setIsExploring(true)
     try {
       const cleanedHtml = cleanHtmlForLLM(document.documentElement)
@@ -147,9 +175,38 @@ export default function AssistantPanel() {
       })
 
       let llmResponse = ''
-      await callOpenCodeAPI(HTML_INSPIRE_SYSTEM, userMessage, null, (text) => {
-        llmResponse = text
+      const inspireProvider = createProvider({
+        id: providerConfig.providerId as any,
+        baseURL: providerConfig.baseURL,
+        apiKey: providerConfig.apiKey,
+        model: providerConfig.model,
+        transport: providerConfig.transport,
       })
+
+      const tempSession = new AgentSession({
+        systemPrompt: HTML_INSPIRE_SYSTEM,
+        model: providerConfig.model,
+        temperature: providerConfig.temperature,
+        tokenBudget: providerConfig.tokenBudget,
+        mode: 'normal',
+      })
+      tempSession.pushUserMessage(userMessage)
+
+      const ctrl = new AbortController()
+      for await (const chunk of inspireProvider.chat({
+        messages: tempSession.messages,
+        tools: [],
+        model: providerConfig.model,
+        temperature: providerConfig.temperature,
+        stream: true,
+        signal: ctrl.signal,
+      })) {
+        if (chunk.type === 'text') {
+          llmResponse += chunk.delta
+        } else if (chunk.type === 'done' && chunk.finishReason === 'error' && chunk.error) {
+          throw new Error(chunk.error)
+        }
+      }
 
       console.log('[AI Inspire] LLM Response:', llmResponse)
       const suggestions = parseHtmlInspireResult(llmResponse)
@@ -211,7 +268,7 @@ export default function AssistantPanel() {
     } finally {
       setIsExploring(false)
     }
-  }, [inputValue, addRef, createRefMarker, showNotificationMsg])
+  }, [inputValue, addRef, createRefMarker, showNotificationMsg, isUsable, providerConfig])
 
   const restoreRefToInput = useCallback((ref: RefData) => {
     if (!ref.fullData) return
@@ -286,6 +343,34 @@ export default function AssistantPanel() {
 
   const viewDomBtnStateLabel = viewDomBtnState === 1 ? '选择中' : viewDomBtnState === 2 ? '监听中' : ''
   const viewDomBtnStateSuffix = viewDomBtnState === 1 ? highlightedSelector : viewDomBtnState === 2 && networkRequestCount > 0 ? `${networkRequestCount}` : ''
+
+  const closeAgentPanel = useCallback(() => {
+    const session = sessionRef.current
+    setAgentPanelVisible(false)
+    setIsPanelVisible(true)
+
+    if (session) {
+      setHistoryItems(prev => {
+        const newItems = sessionToHistoryItems(session, prev)
+        if (newItems.length > 0) return [...prev, ...newItems]
+        return prev
+      })
+      const lastText = getLatestOutputText(session)
+      if (lastText) {
+        setOutputText(lastText)
+        setOutputVisible(true)
+      }
+      const script = getLatestScript(session)
+      if (script) {
+        setCurrentScript(script)
+        if (hasSavedScript(session)) {
+          setScriptFileVisible(true)
+        }
+      }
+      setIsFirstGeneration(false)
+      setSessionId(session.id)
+    }
+  }, [])
 
   return (
     <>
@@ -468,7 +553,7 @@ onMouseLeave={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.
         />
       )}
 
-      <AgentPanel visible={agentPanelVisible} onClose={() => { setAgentPanelVisible(false); setIsPanelVisible(true) }} />
+      <AgentPanel visible={agentPanelVisible} onClose={closeAgentPanel} initialSession={sessionRef.current} parentSessionRef={sessionRef} />
     </>
   )
 }

@@ -20,6 +20,8 @@ export interface SessionUsage {
   totalTokens: number
 }
 
+export type SessionMode = 'normal' | 'agent'
+
 export interface SessionSnapshot {
   id: string
   createdAt: number
@@ -32,6 +34,7 @@ export interface SessionSnapshot {
   step: number
   finished: boolean
   title?: string
+  mode: SessionMode
 }
 
 export interface SessionInit {
@@ -43,6 +46,7 @@ export interface SessionInit {
   id?: string
   /** Optional pre-existing messages. Mainly used by restore(). */
   messages?: ChatMessage[]
+  mode?: SessionMode
 }
 
 function uniqueId(): string {
@@ -61,6 +65,7 @@ export class AgentSession {
   step: number
   finished: boolean
   title?: string
+  mode: SessionMode
 
   constructor(init: SessionInit) {
     this.id = init.id || uniqueId()
@@ -72,6 +77,7 @@ export class AgentSession {
     this.usage = { promptTokens: 0, completionTokens: 0, totalTokens: 0 }
     this.step = 0
     this.finished = false
+    this.mode = init.mode || 'normal'
 
     if (init.messages && init.messages.length > 0) {
       this.messages = [...init.messages]
@@ -151,6 +157,25 @@ export class AgentSession {
     return total
   }
 
+  /** Return messages suitable for tool-less chat: strip tool_calls from
+   *  assistant messages and remove tool-role messages entirely.  This is
+   *  needed when resuming an Agent-mode session in normal mode (which
+   *  sends tools: []). */
+  messagesForToollessChat(): ChatMessage[] {
+    const out: ChatMessage[] = []
+    for (const m of this.messages) {
+      if (m.role === 'tool') continue
+      if (m.role === 'assistant' && m.tool_calls) {
+        if (m.content) {
+          out.push({ role: 'assistant', content: m.content })
+        }
+        continue
+      }
+      out.push(m.role === 'system' ? { ...m } as ChatMessage : m)
+    }
+    return out
+  }
+
   /** Full serializable snapshot for chrome.storage.local persistence. */
   snapshot(): SessionSnapshot {
     return {
@@ -165,6 +190,7 @@ export class AgentSession {
       step: this.step,
       finished: this.finished,
       title: this.title,
+      mode: this.mode,
     }
   }
 
@@ -176,6 +202,7 @@ export class AgentSession {
       temperature: snap.temperature,
       tokenBudget: snap.tokenBudget,
       messages: snap.messages,
+      mode: snap.mode,
     })
     s.updatedAt = snap.updatedAt
     s.usage = { ...snap.usage }

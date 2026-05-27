@@ -27,11 +27,13 @@ import InputBar from './InputBar'
 import InitialView from './InitialView'
 import HistoryDrawer from './HistoryDrawer'
 import { newId, type TranscriptItem, type ToolCallItem, type AskUserItem } from './types'
-import { useAgentSettings } from './useAgentSettings'
+import { useAgentSettings } from '@/hooks/useAgentSettings'
 
 interface Props {
   visible: boolean
   onClose: () => void
+  initialSession?: AgentSession | null
+  parentSessionRef?: React.MutableRefObject<AgentSession | null>
 }
 
 interface PendingApproval {
@@ -44,7 +46,7 @@ interface PendingAsk {
   resolve: (answer: string) => void
 }
 
-export default function AgentPanel({ visible, onClose }: Props) {
+export default function AgentPanel({ visible, onClose, initialSession, parentSessionRef }: Props) {
   const panelRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
   // `enabled = visible` so the listener is (re)attached after the panel
@@ -67,12 +69,63 @@ export default function AgentPanel({ visible, onClose }: Props) {
   const abortRef = useRef<AbortController | null>(null)
   const pendingApprovalsRef = useRef<Map<string, PendingApproval>>(new Map())
   const pendingAsksRef = useRef<Map<string, PendingAsk>>(new Map())
+  const lastPopulatedMsgCountRef = useRef<number>(0)
 
   // Refresh settings each time the panel becomes visible (catches changes
   // made in the options page while it was closed).
   useEffect(() => {
     if (visible) reload()
   }, [visible, reload])
+
+  // Populate transcript from normal-mode session when switching to agent mode
+  useEffect(() => {
+    if (visible && initialSession && initialSession.messages.length > 1) {
+      if (initialSession.messages.length <= lastPopulatedMsgCountRef.current) {
+        return
+      }
+      const msgs = initialSession.messages as ChatMessage[]
+      const out: TranscriptItem[] = []
+      const toolItems = new Map<string, ToolCallItem>()
+      for (const m of msgs) {
+        if (m.role === 'user' && typeof m.content === 'string') {
+          out.push({ kind: 'user', id: newId('u'), text: m.content })
+        } else if (m.role === 'assistant') {
+          if (m.content) {
+            out.push({ kind: 'assistant', id: newId('a'), text: m.content, streaming: false })
+          }
+          if (m.tool_calls) {
+            for (const tc of m.tool_calls) {
+              const ti: ToolCallItem = {
+                kind: 'tool',
+                id: tc.id,
+                name: tc.function.name,
+                argsBuf: tc.function.arguments,
+                status: 'done' as const,
+                expanded: false,
+              }
+              out.push(ti)
+              toolItems.set(tc.id, ti)
+            }
+          }
+        } else if (m.role === 'tool') {
+          const ti = m.tool_call_id ? toolItems.get(m.tool_call_id) : undefined
+          if (ti) {
+            try {
+              const parsed = JSON.parse(m.content || '{}')
+              ti.result = { ok: !!parsed.ok, data: parsed.data, error: parsed.error }
+            } catch {
+              ti.result = { ok: false, error: m.content || 'unparseable' }
+            }
+          }
+        }
+      }
+      setItems(out)
+      sessionRef.current = initialSession
+      setCurrentSessionId(initialSession.id)
+      setTokens(initialSession.usage?.totalTokens || 0)
+      lastPopulatedMsgCountRef.current = initialSession.messages.length
+    }
+  }, [visible, initialSession])
 
   const providerLabel = useMemo(() => {
     const cfg = settings.agent_providers[settings.agent_provider]
@@ -142,14 +195,17 @@ export default function AgentPanel({ visible, onClose }: Props) {
     })
 
     // Reuse session for multi-turn; otherwise create a fresh one.
-    let session = sessionRef.current
+    let session = sessionRef.current ?? initialSession ?? null
     if (!session) {
       session = new AgentSession({
         systemPrompt: AGENT_SYSTEM_PROMPT,
         model: cfg.model,
         temperature: settings.agent_temperature,
         tokenBudget: settings.agent_token_budget,
+        mode: 'agent',
       })
+      sessionRef.current = session
+    } else if (!sessionRef.current) {
       sessionRef.current = session
     }
     session.pushUserMessage(text)
@@ -376,6 +432,8 @@ export default function AgentPanel({ visible, onClose }: Props) {
       if (sessionRef.current && sessionRef.current.messages.length > 1) {
         setCurrentSessionId(sessionRef.current.id)
         upsertSession(sessionRef.current.snapshot()).catch(() => {})
+        if (parentSessionRef) parentSessionRef.current = sessionRef.current
+        lastPopulatedMsgCountRef.current = sessionRef.current.messages.length
       }
     }
   }, [inputValue, busy, isUsable, settings, activeApiKey, upsert])
@@ -392,13 +450,16 @@ export default function AgentPanel({ visible, onClose }: Props) {
     pendingAsksRef.current.clear()
   }, [])
 
-  // Auto-abort + reset when panel hides
+  // Auto-abort + sync session back when panel hides; reset state when panel reopens
   useEffect(() => {
     if (!visible) {
       abortRef.current?.abort()
       setFullscreen(false)
+      if (parentSessionRef) parentSessionRef.current = sessionRef.current
+    } else {
+      setEscConfirm(false)
     }
-  }, [visible])
+  }, [visible, parentSessionRef])
 
   // Global Esc handler: close history drawer first, else interrupt if busy.
   // Two-press guard: first press shows "press Esc again", second press aborts.
@@ -446,7 +507,9 @@ export default function AgentPanel({ visible, onClose }: Props) {
     pendingAsksRef.current.clear()
     setItems([])
     setTokens(0)
-  }, [])
+    lastPopulatedMsgCountRef.current = 0
+    if (parentSessionRef) parentSessionRef.current = null
+  }, [parentSessionRef])
 
   // ─────────── restore from history ───────────
   const restoreSession = useCallback((snap: SessionSnapshot) => {
@@ -461,6 +524,7 @@ export default function AgentPanel({ visible, onClose }: Props) {
     setCurrentSessionId(restored.id)
     setTokens(restored.usage.totalTokens || 0)
     setHistoryOpen(false)
+    if (parentSessionRef) parentSessionRef.current = restored
 
     // Rebuild transcript items from messages.
     const out: TranscriptItem[] = []
@@ -504,7 +568,8 @@ export default function AgentPanel({ visible, onClose }: Props) {
       }
     }
     setItems(out)
-  }, [])
+    lastPopulatedMsgCountRef.current = restored.messages.length
+  }, [parentSessionRef])
 
   if (!visible) return null
 

@@ -1,6 +1,6 @@
 export function extractScriptFromContent(content: string | null): string | null {
-  if (!content) return content
-  const codeBlockRegex = /```(?:javascript|js)?\s*([\s\S]*?)```/gi
+  if (!content) return null
+  const codeBlockRegex = /```(?:javascript|js)\s*([\s\S]*?)```/gi
   const matches: string[] = []
   let match: RegExpExecArray | null
   while ((match = codeBlockRegex.exec(content)) !== null) {
@@ -10,7 +10,7 @@ export function extractScriptFromContent(content: string | null): string | null 
   if (matches.length > 0) {
     return matches[matches.length - 1]
   }
-  return content.trim()
+  return null
 }
 
 export function extractScriptName(content: string | null): string {
