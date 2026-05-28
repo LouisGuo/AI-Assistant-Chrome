@@ -49,6 +49,7 @@
             transform: translateY(36px);
         }
     </style>
+    <link rel="stylesheet" href="extension-build/ai-assistant.7feecc67.css">
 </head>
 <body class="bg-gray-50 text-dark">
     <!-- Navigation -->
@@ -56,7 +57,7 @@
         <div class="container mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex justify-between items-center h-16">
                 <div class="flex items-center">
-                    <img src="../extension/icon128.png" alt="Logo" class="h-8 w-8 mr-3">
+                    <img src="../extension/assets/icon.png" alt="Logo" class="h-8 w-8 mr-3">
                     <span class="text-xl font-bold text-primary">Prompt Monkey</span>
                 </div>
                 <div class="hidden md:flex items-center space-x-8">
@@ -99,6 +100,7 @@
                     </div>
                 </div>
                 <div class="md:w-1/2" id="hero-img-container" style="position:relative;">
+                    <button id="demo-back-btn"><i class="fa fa-arrow-left"></i> 返回主界面</button>
                     <div class="relative mx-auto w-full max-w-lg" id="hero-img-wrapper">
                         <img src="example/插件主界面.png" alt="插件主界面" class="rounded-xl w-full hero-img-transition">
                         <div class="absolute inset-0 rounded-xl hero-img-overlay flex items-center justify-center pointer-events-none">
@@ -230,89 +232,125 @@
             document.body.style.overflow = 'auto';
         }
     </script>
-    <script src="../extension/content_ai_assistant.js"></script>
+    <script src="chrome-api-mock.js"></script>
+    <script src="extension-build/ai-assistant.51552188.js"></script>
     <style>
-        .hero-ai-panel-visible {
-            display: flex !important;
-            flex-direction: column !important;
-            align-items: center !important;
-            justify-content: center !important;
-            padding-top: 40px !important;
-        }
-        .hero-ai-panel-visible #ai-panel {
-            display: block !important;
-            position: relative !important;
-            top: auto !important;
-            right: auto !important;
-            width: 100% !important;
-            max-width: 32rem !important;
-            margin: 0 auto !important;
-        }
-        .hero-ai-panel-visible #ai-close-btn {
-            display: none !important;
-        }
-        #hero-back-btn {
-            display: flex;
+        #demo-back-btn {
+            display: none;
             align-items: center;
             justify-content: center;
             gap: 6px;
-            padding: 10px 20px;
-            background: #f3f4f6;
-            border: none;
-            border-radius: 8px;
+            padding: 10px 24px;
+            background: #fff;
+            border: 1px solid #d1d5db;
+            border-radius: 9999px;
             cursor: pointer;
             font-size: 14px;
             color: #374151;
-            margin: 0 auto 12px;
-            transition: background 0.2s;
+            transition: background 0.2s, box-shadow 0.2s;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+            white-space: nowrap;
         }
-        #hero-back-btn:hover {
-            background: #e5e7eb;
+        #demo-back-btn:hover {
+            background: #f9fafb;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        #demo-back-btn.visible {
+            display: flex;
+        }
+        body.demo-panel-active #hero-img-wrapper {
+            opacity: 0;
+            pointer-events: none;
         }
     </style>
     <script>
         (function() {
-            var aiPanel = document.getElementById('ai-panel');
-            if (aiPanel) aiPanel.classList.remove('show');
-
-            var container = document.getElementById('hero-img-container');
-            var wrapper = document.getElementById('hero-img-wrapper');
+            var panelVisible = false;
             var heroImg = document.querySelector('img[alt="插件主界面"]');
-            if (!heroImg || !container) return;
+            var backBtn = document.getElementById('demo-back-btn');
+            if (!heroImg) return;
 
             heroImg.style.cursor = 'pointer';
+
+            function showPanel() {
+                panelVisible = true;
+                document.body.classList.add('demo-panel-active');
+                backBtn.classList.add('visible');
+                window._chromeMock && window._chromeMock.togglePanel();
+            }
+
+            function hidePanel() {
+                if (!panelVisible) return;
+                panelVisible = false;
+                document.body.classList.remove('demo-panel-active');
+                backBtn.classList.remove('visible');
+            }
+
             heroImg.addEventListener('click', function() {
-                container.style.minHeight = container.offsetHeight + 'px';
-                wrapper.style.visibility = 'hidden';
-                wrapper.style.position = 'absolute';
-                container.classList.add('hero-ai-panel-visible');
-
-                var backBtn = document.createElement('button');
-                backBtn.id = 'hero-back-btn';
-                backBtn.innerHTML = '<i class="fa fa-arrow-left"></i> 返回主界面';
-                container.insertBefore(backBtn, container.firstChild);
-
-                var panel = document.getElementById('ai-panel');
-                if (panel) panel.classList.add('show');
-
-                function returnToMain() {
-                    container.classList.remove('hero-ai-panel-visible');
-                    container.style.minHeight = '';
-                    var backBtnEl = document.getElementById('hero-back-btn');
-                    if (backBtnEl) backBtnEl.remove();
-                    wrapper.style.visibility = '';
-                    wrapper.style.position = '';
-                    var panel = document.getElementById('ai-panel');
-                    if (panel) panel.classList.remove('show');
-                    var closeBtn = document.getElementById('ai-close-btn');
-                    if (closeBtn) closeBtn.removeEventListener('click', returnToMain);
+                if (!window._chromeMock) {
+                    console.warn('Chrome API mock not loaded');
+                    return;
                 }
-
-                backBtn.addEventListener('click', returnToMain);
-                
-                var closeBtn = document.getElementById('ai-close-btn');
-                if (closeBtn) closeBtn.addEventListener('click', returnToMain);
+                if (panelVisible) {
+                    hidePanel();
+                    window._chromeMock.togglePanel();
+                } else {
+                    showPanel();
+                }
             });
+
+            if (backBtn) {
+                backBtn.addEventListener('click', function() {
+                    if (panelVisible) {
+                        hidePanel();
+                        window._chromeMock.togglePanel();
+                    }
+                });
+            }
+
+            function findShadowPanel() {
+                var allCsui = document.querySelectorAll('plasmo-csui');
+                for (var i = 0; i < allCsui.length; i++) {
+                    var el = allCsui[i];
+                    if (el.shadowRoot) {
+                        var panel = el.shadowRoot.querySelector('#ai-panel');
+                        if (panel) return panel;
+                    }
+                }
+                return null;
+            }
+
+            function hookShadowCloseBtn() {
+                var allCsui = document.querySelectorAll('plasmo-csui');
+                for (var i = 0; i < allCsui.length; i++) {
+                    var el = allCsui[i];
+                    if (!el.shadowRoot) continue;
+                    var closeBtn = el.shadowRoot.querySelector('#ai-close-btn');
+                    if (closeBtn && !closeBtn._demoHooked) {
+                        closeBtn._demoHooked = true;
+                        closeBtn.addEventListener('click', function() {
+                            setTimeout(function() { hidePanel(); }, 50);
+                        });
+                    }
+                }
+            }
+
+            var pollTimer = setInterval(function() {
+                var panel = findShadowPanel();
+                if (panel) {
+                    if (!panel.classList.contains('show') && panelVisible) {
+                        hidePanel();
+                    }
+                    hookShadowCloseBtn();
+                }
+            }, 300);
+
+            setTimeout(function() { clearInterval(pollTimer); }, 30000);
         })();
     </script>
 </body>

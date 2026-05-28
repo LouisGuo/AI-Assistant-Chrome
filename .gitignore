@@ -12,6 +12,7 @@ node_modules/
 # Distribution / packaging
 .Python
 build/
+extension-build/
 develop-eggs/
 dist/
 downloads/

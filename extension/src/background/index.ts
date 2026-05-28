@@ -10,4 +10,4 @@ initBadgeManager()
 initScriptExecutor()
 initLlmFetchBridge()
 
-console.log('[Prompt Monkey] Background service worker initialized')
+console.log('[提示猴] Background service worker initialized')

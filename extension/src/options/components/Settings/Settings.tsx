@@ -307,7 +307,7 @@ export default function Settings({ closeHandler, onSelectDirectory, dirPath }: S
       <div className="modal__section">
         <div className="modal__title"><div>关于</div></div>
         <p className="modal__about">
-          Prompt Monkey 脚本管理器<br /><br />
+          提示猴 脚本管理器<br /><br />
           使用本地文件系统管理你的用户脚本。
         </p>
       </div>

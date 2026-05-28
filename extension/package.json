@@ -1,6 +1,6 @@
 {
   "name": "prompt-monkey",
-  "displayName": "Prompt Monkey",
+  "displayName": "提示猴",
   "version": "1.0",
   "description": "AI脚本生成助手",
   "scripts": {
@@ -22,7 +22,7 @@
       "*://*/*"
     ],
     "action": {
-      "default_title": "Prompt Monkey"
+      "default_title": "提示猴"
     }
   },
   "dependencies": {

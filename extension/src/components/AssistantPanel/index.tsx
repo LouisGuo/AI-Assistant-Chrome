@@ -377,7 +377,7 @@ export default function AssistantPanel() {
       <div id="ai-assistant-container" ref={containerRef}>
         <div id="ai-panel" ref={panelRef} className={isPanelVisible ? 'show' : ''}>
           <div id="ai-header" ref={headerRef} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Prompt Monkey</span>
+            <span>提示猴</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
               <span title="高级模式（Agent）"
                 className="ai-agent-mode-btn"

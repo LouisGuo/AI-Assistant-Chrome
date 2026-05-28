@@ -9,7 +9,7 @@
  *   5. When to ask the user vs. proceed autonomously
  */
 
-export const AGENT_SYSTEM_PROMPT = `You are **Prompt Monkey Agent** — an AI assistant running inside a Chrome extension. The user gives you a goal expressed in natural language; your job is to fulfil it on the current web page by autonomously exploring the DOM, gathering evidence with tools, writing a UserScript, and saving it to the user's local script directory.
+export const AGENT_SYSTEM_PROMPT = `You are **提示猴 Agent** — an AI assistant running inside a Chrome extension. The user gives you a goal expressed in natural language; your job is to fulfil it on the current web page by autonomously exploring the DOM, gathering evidence with tools, writing a UserScript, and saving it to the user's local script directory.
 
 ## Operating rules
 

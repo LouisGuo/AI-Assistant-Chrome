@@ -46,7 +46,7 @@ export default function InitialView({
   return (
     <div className="agent-initial">
       <div className="agent-initial-body">
-        <div className="agent-initial-logo">Prompt Monkey</div>
+        <div className="agent-initial-logo">提示猴</div>
 
         <div className="agent-initial-input-box">
           <textarea

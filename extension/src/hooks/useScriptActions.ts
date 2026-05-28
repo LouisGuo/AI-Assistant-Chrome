@@ -175,7 +175,7 @@ export function useScriptActions({
       updatedItems[currentHistoryIndex] = { ...updatedItems[currentHistoryIndex], status: 'success' }
       setHistoryItems(updatedItems)
     } catch (error: any) {
-      console.error('[Prompt Monkey] API 调用失败:', error)
+      console.error('[提示猴] API 调用失败:', error)
       setOutputError(true)
       setOutputText('生成失败: ' + error.message)
       const updatedItems = [...newHistoryItems]
@@ -200,7 +200,7 @@ export function useScriptActions({
     } catch (e: any) {
       const errMsg = e.message || ''
       if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
-        alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 Prompt Monkey 扩展插件后再使用此功能。')
+        alert('运行脚本功能需要在 Chrome 扩展中使用，请先下载安装 提示猴 扩展插件后再使用此功能。')
       } else if (errMsg.includes('Extension context invalidated') || errMsg.includes('context invalidated') || !(chrome as any).runtime?.id) {
         alert('扩展上下文已失效，请刷新页面后重试。')
       } else {

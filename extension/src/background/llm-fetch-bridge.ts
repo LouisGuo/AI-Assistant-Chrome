@@ -126,8 +126,8 @@ export function initLlmFetchBridge(): void {
         }
       })
     })
-    console.log('[Prompt Monkey] LLM fetch bridge initialized')
+    console.log('[提示猴] LLM fetch bridge initialized')
   } catch (e) {
-    console.warn('[Prompt Monkey] Failed to initialize LLM fetch bridge', e)
+    console.warn('[提示猴] Failed to initialize LLM fetch bridge', e)
   }
 }

@@ -188,7 +188,7 @@ export default function App() {
   if (authState === 'loading') {
     return (
       <div className="initializer">
-        <img src={iconUrl} alt="Prompt Monkey" className="initializer-logo" />
+        <img src={iconUrl} alt="提示猴" className="initializer-logo" />
         <span>正在初始化应用...</span>
         {isLoading && <Loader />}
       </div>
@@ -198,8 +198,8 @@ export default function App() {
   if (authState === 'no-handle') {
     return (
       <div className="initializer">
-        <img src={iconUrl} alt="Prompt Monkey" className="initializer-logo" />
-        <h2>Prompt Monkey 脚本管理器</h2>
+        <img src={iconUrl} alt="提示猴" className="initializer-logo" />
+        <h2>提示猴 脚本管理器</h2>
         <button className="initializer-btn" onClick={handleSelectDirectory}>
           📂 选择脚本文件夹
         </button>
@@ -213,8 +213,8 @@ export default function App() {
   if (authState === 'need-auth') {
     return (
       <div className="initializer">
-        <img src={iconUrl} alt="Prompt Monkey" className="initializer-logo" />
-        <h2>Prompt Monkey 脚本管理器</h2>
+        <img src={iconUrl} alt="提示猴" className="initializer-logo" />
+        <h2>提示猴 脚本管理器</h2>
         <p>需要重新授权访问脚本文件夹</p>
         <button className="initializer-btn" onClick={handleReauthorize}>
           🔓 重新授权
@@ -229,8 +229,8 @@ export default function App() {
   if (authState === 'error') {
     return (
       <div className="initializer">
-        <img src={iconUrl} alt="Prompt Monkey" className="initializer-logo" />
-        <h2>Prompt Monkey 脚本管理器</h2>
+        <img src={iconUrl} alt="提示猴" className="initializer-logo" />
+        <h2>提示猴 脚本管理器</h2>
         <p>初始化失败。请选择一个文件夹。</p>
         <button className="initializer-btn" onClick={handleSelectDirectory}>
           📂 选择脚本文件夹
