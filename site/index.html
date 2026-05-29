@@ -48,6 +48,38 @@
             opacity: 1;
             transform: translateY(36px);
         }
+        #demo-back-btn {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 24px;
+            background: #fff;
+            border: 1px solid #d1d5db;
+            border-radius: 9999px;
+            cursor: pointer;
+            font-size: 14px;
+            color: #374151;
+            transition: background 0.2s, box-shadow 0.2s;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+            white-space: nowrap;
+        }
+        #demo-back-btn:hover {
+            background: #f9fafb;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+        #demo-back-btn.visible {
+            display: flex;
+        }
+        body.demo-panel-active #hero-img-wrapper {
+            opacity: 0;
+            pointer-events: none;
+        }
     </style>
     <link rel="stylesheet" href="extension-build/ai-assistant.7feecc67.css">
 </head>
@@ -234,40 +266,6 @@
     </script>
     <script src="chrome-api-mock.js"></script>
     <script src="extension-build/ai-assistant.51552188.js"></script>
-    <style>
-        #demo-back-btn {
-            display: none;
-            align-items: center;
-            justify-content: center;
-            gap: 6px;
-            padding: 10px 24px;
-            background: #fff;
-            border: 1px solid #d1d5db;
-            border-radius: 9999px;
-            cursor: pointer;
-            font-size: 14px;
-            color: #374151;
-            transition: background 0.2s, box-shadow 0.2s;
-            position: absolute;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            z-index: 10;
-            box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-            white-space: nowrap;
-        }
-        #demo-back-btn:hover {
-            background: #f9fafb;
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        }
-        #demo-back-btn.visible {
-            display: flex;
-        }
-        body.demo-panel-active #hero-img-wrapper {
-            opacity: 0;
-            pointer-events: none;
-        }
-    </style>
     <script>
         (function() {
             var panelVisible = false;
