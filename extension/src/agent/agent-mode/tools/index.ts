@@ -9,6 +9,7 @@ import type { Tool } from '@/agent/tools/types'
 import { pageSnapshotTool } from './page-snapshot'
 import { queryElementTool } from './query-element'
 import { readTextTool } from './read-text'
+import { grepInPageTool } from './grep-in-page'
 import { listNetworkTool } from './list-network'
 import { getStorageTool } from './get-storage'
 import { clickElementTool } from './click-element'
@@ -22,6 +23,7 @@ export const agentModeTools: Tool[] = [
   pageSnapshotTool,
   queryElementTool,
   readTextTool,
+  grepInPageTool,
   listNetworkTool,
   getStorageTool,
   // write (requires approval)
@@ -40,6 +42,7 @@ export const AGENT_MODE_AUTO_APPROVED_TOOLS = [
   pageSnapshotTool.name,
   queryElementTool.name,
   readTextTool.name,
+  grepInPageTool.name,
   listNetworkTool.name,
   getStorageTool.name,
 ]
@@ -48,6 +51,7 @@ export {
   pageSnapshotTool,
   queryElementTool,
   readTextTool,
+  grepInPageTool,
   listNetworkTool,
   getStorageTool,
   clickElementTool,

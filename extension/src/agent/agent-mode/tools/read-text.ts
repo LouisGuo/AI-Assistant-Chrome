@@ -19,6 +19,9 @@ interface Args {
   limit?: number
   /** Truncate each result. Default 4000. */
   maxChars?: number
+  /** Start reading each result at this character offset. Default 0. Use with
+   *  maxChars + the returned `nextOffset` to page through long content. */
+  offset?: number
 }
 
 function resolveElements(args: Args): { elements: Element[]; source: 'index' | 'selector' | null } {
@@ -52,6 +55,7 @@ export const readTextTool: Tool<Args> = {
       mode: { type: 'string', enum: ['text', 'html'], description: 'Default "text".' },
       limit: { type: 'integer', description: 'Max matches when using selector. Default 1, capped at 50.' },
       maxChars: { type: 'integer', description: 'Truncate each result. Default 4000.' },
+      offset: { type: 'integer', description: 'Start reading at this char offset. Default 0. Page long content with nextOffset.' },
     },
     additionalProperties: false,
   },
@@ -60,6 +64,7 @@ export const readTextTool: Tool<Args> = {
   async execute(args) {
     const mode: Mode = args.mode === 'html' ? 'html' : 'text'
     const maxChars = typeof args.maxChars === 'number' && args.maxChars > 0 ? args.maxChars : 4000
+    const offset = typeof args.offset === 'number' && args.offset > 0 ? Math.floor(args.offset) : 0
     const { elements, source } = resolveElements(args)
 
     if (elements.length === 0) {
@@ -70,16 +75,28 @@ export const readTextTool: Tool<Args> = {
 
     const results = elements.map(el => {
       const raw = mode === 'html' ? el.outerHTML : ((el as HTMLElement).innerText ?? el.textContent ?? '')
-      const value = raw.length > maxChars ? raw.slice(0, maxChars) + '\n...[truncated]' : raw
-      return { length: raw.length, value }
+      const total = raw.length
+      const sliceStart = Math.min(offset, total)
+      const window = raw.slice(sliceStart, sliceStart + maxChars)
+      const sliceEnd = sliceStart + window.length
+      const hasMore = sliceEnd < total
+      const value = hasMore ? window + '\n...[truncated]' : window
+      return {
+        length: total,
+        offset: sliceStart,
+        hasMore,
+        ...(hasMore ? { nextOffset: sliceEnd } : {}),
+        value,
+      }
     })
 
     const totalChars = results.reduce((a, b) => a + b.value.length, 0)
+    const anyMore = results.some(r => r.hasMore)
 
     return {
       ok: true,
       data: { mode, count: results.length, results },
-      preview: `Read ${results.length} ${mode} block(s), ${totalChars} chars`,
+      preview: `Read ${results.length} ${mode} block(s), ${totalChars} chars${anyMore ? ' (more available)' : ''}`,
     }
   },
 }
