@@ -31,7 +31,11 @@ import AgentPanel from '@/components/AgentPanel'
 
 import '@/styles/panel.css'
 
-export default function AssistantPanel() {
+interface AssistantPanelProps {
+  initiallyVisible?: boolean
+}
+
+export default function AssistantPanel({ initiallyVisible = false }: AssistantPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const headerRef = useRef<HTMLDivElement>(null)
@@ -39,7 +43,7 @@ export default function AssistantPanel() {
   const outputRef = useRef<HTMLTextAreaElement>(null)
   useDraggable(panelRef, headerRef)
 
-  const [isPanelVisible, setIsPanelVisible] = useState(false)
+  const [isPanelVisible, setIsPanelVisible] = useState(initiallyVisible)
   const [inputValue, setInputValue] = useState('')
   const [isGenerating, setIsGenerating] = useState(false)
   const [isFirstGeneration, setIsFirstGeneration] = useState(true)

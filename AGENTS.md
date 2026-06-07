@@ -2,7 +2,7 @@
 
 ## 项目概述
 
-Prompt Monkey — 基于 [Plasmo](https://docs.plasmo.com/) v0.90 构建的 Chrome 扩展（Manifest V3），使用 React 18 + TypeScript 5.8。通过 AI 生成兼容 Tampermonkey 的用户脚本，内置基于 File System Access API 的本地脚本管理器。
+提示猴 — 基于 [Plasmo](https://docs.plasmo.com/) v0.90 构建的 Chrome 扩展（Manifest V3），使用 React 18 + TypeScript 5.8。通过 AI 生成兼容 Tampermonkey 的用户脚本，内置基于 File System Access API 的本地脚本管理器。
 
 ## 常用命令
 
@@ -56,7 +56,7 @@ extension/src/
     NetworkMonitor/      # 网络请求监控 + 页面存储预览
     RefTag/              # 引用标签、历史标签页
     ScriptLibrary/       # 面板内脚本库
-  hooks/                 # 自定义 React Hooks (7 个)
+  hooks/                 # 自定义 React Hooks (8 个)
     useDraggable.ts      # 面板拖拽
     useElementIndexer.ts # Agent 工具的元素编号覆盖层
     useElementPicker.ts  # DOM 元素选取模式
@@ -64,6 +64,7 @@ extension/src/
     usePacedValue.ts     # 流式文本打字机效果
     useRefMarkers.ts     # 引用元素浮动标记
     useScriptActions.ts  # AI 生成、运行、保存、修改、下载脚本
+    useAgentSettings.ts  # Agent 模式配置状态管理
   options/               # 选项页 — 脚本管理器 + CodeMirror 编辑器 + Settings
   services/              # 服务层
     ai-api.ts            # OpenCode AI API（创建会话 → SSE 流式接收）
@@ -84,19 +85,20 @@ extension/src/
     agent-mode/          # Agent 模式专属封装
       presets.ts         # runAgentMode() 配置入口
       system-prompt.ts   # Agent 系统提示词
-      tools/             # 10 个 Agent 工具（含快照缓存）
+      tools/             # 11 个 Agent 工具（含快照缓存）
     loop.ts              # 通用中性化 ReAct 循环（未来普通模式可复用）
     session.ts           # 纯数据 AgentSession
     token-budget.ts      # token 估算与压缩
     history.ts           # chrome.storage.local 会话持久化
   storage/               # 敏感配置存储（API Key 经 XOR+base64 混淆写入 chrome.storage.local）
-  utils/                 # 工具函数 (15 个)
+  utils/                 # 工具函数 (16 个)
     dom-walker.ts        # DOM 遍历器 — 交互元素编号索引（page_snapshot 工具核心）
     script-fs.ts         # File System Access API 封装
     element-meta.ts      # DOM 元素元数据提取
     highlight.ts         # highlight.js 导入封装
     html-cleaner.ts      # HTML 清洁（减小 LLM 上下文体积）
     json-parser.ts       # JSON 解析辅助
+    session-history.ts   # Agent 会话历史管理
   types/                 # 共享 TypeScript 类型 (5 个)
   prompts/               # 提示词模板 (8 个)
     dom-explore.ts       # DOM 探索提示词
@@ -129,13 +131,13 @@ extension/src/
 
 - **LLM Provider 抽象**：`agent/providers/types.ts` 定义统一接口（流式 `chat()` + `ping()`），目前仅实现 OpenAI 兼容（`openai.ts`，覆盖 GPT/DeepSeek/Kimi/SiliconFlow/智谱兼容/自托管 vLLM 等）。`anthropic.ts` / `gemini.ts` 留 stub。
 - **传输模式**：默认 `direct`（content script 直接 fetch，零延迟、不受 worker 30s 回收影响）。`background` 经端口转发（origin 干净，但长流可能被 worker 回收切断）。两种模式在 Settings 暴露开关。
-- **工具集**（`agent/agent-mode/tools/`）：page_snapshot / query_element / read_text / list_network_requests / get_storage（**只读，默认免批**），click_element / fill_input / run_script / save_userscript（**写，必批**），ask_user（控制工具）。
+- **工具集**（`agent/agent-mode/tools/`）：page_snapshot / query_element / read_text（支持分页）/ grep_in_page（页面文本搜索）/ list_network_requests / get_storage（**只读，默认免批**），click_element / fill_input / run_script（**写，必批**），ask_user / save_userscript（**控制工具**）。
 - **审批 UX**：写工具在 ToolCallCard 内**原地** Approve/Reject，不弹模态框。
 - **终止规则**：通过 `agent/loop.ts` 的 `terminalTools` 参数决定（Agent 模式传 `['save_userscript']`），loop 不硬编码工具名。
 - **AgentLoop 中性化**：`agent/loop.ts` / `agent/session.ts` / `agent/providers/*` 全部为通用底座，未来普通模式可复用（最小调用 `runAgentLoop({ session, provider, ctx, signal })` 即降级为单轮无工具对话）。Agent 模式专属配置封装在 `agent/agent-mode/presets.ts` 的 `runAgentMode()`。
 - **API Key 存储**：仅写入 `chrome.storage.local`（经 `storage/secure.ts` 的 base64 + XOR 混淆，**非真正加密**），明确告知用户。`localStorage` 中的 Settings 持久化前自动 sanitize 剥离 apiKey。
 - **历史会话**：`agent/history.ts` 维护 chrome.storage.local 中的 `pm_agent_history`，AgentPanel 左侧抽屉可恢复任意历史会话继续对话（最多 50 条 / 1.5MB）。
-- **DOM 工具运行环境**：page_snapshot / query_element / read_text / click_element / fill_input 直接在内容脚本隔离世界操作共享 DOM；run_script 通过 `background/script-executor.ts` 的 `evaluateInMainWorld()` 在主世界 AsyncFunction 中执行并回传 JSON。
+- **DOM 工具运行环境**：page_snapshot / query_element / read_text（支持分页）/ grep_in_page（页面文本搜索）/ click_element / fill_input 直接在内容脚本隔离世界操作共享 DOM；run_script 通过 `background/script-executor.ts` 的 `evaluateInMainWorld()` 在主世界 AsyncFunction 中执行并回传 JSON。
 - **快照索引缓存**：`agent/agent-mode/tools/snapshot-cache.ts` 模块级 Map，记录最近一次 page_snapshot 的 `[N] → Element` 映射，让 click/query/read 等工具能直接按编号操作。每次新的 page_snapshot 会覆盖。
 
 ## 开发环境搭建

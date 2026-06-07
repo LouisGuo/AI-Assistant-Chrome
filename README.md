@@ -1,6 +1,6 @@
-# Prompt Monkey
+# 提示猴
 
-Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就能生成 Tampermonkey 用户脚本——无需编程基础。内置本地脚本管理器，支持编辑、保存、自动运行，完全取代 Tampermonkey。
+提示猴是一个面向普通用户的浏览器扩展，用自然语言就能生成 Tampermonkey 用户脚本——无需编程基础。内置本地脚本管理器，支持编辑、保存、自动运行，完全取代 Tampermonkey。
 
 内置两种 AI 模式：**普通模式**（依赖 OpenCode 后端生成脚本）和 **AI 高级模式**（浏览器端 ReAct Agent，使用你自己的 OpenAI 兼容 API Key 直接在页面上操作 DOM、监控网络、读写存储）。
 
@@ -8,7 +8,7 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 
 ### AI 高级模式（Agent Mode）
 - **浏览器端 ReAct Agent** — 不依赖任何后端，只需在设置中填入你自有供应商的 API Key（兼容 OpenAI/DeepSeek/Kimi/SiliconFlow/智谱等）
-- **10 个内置工具**：页面快照、元素查询、文本读取、网络请求列表、页面存储读取（自动执行）、点击元素、填写输入、执行脚本、保存用户脚本（需审批）
+- **11 个内置工具**：页面快照、元素查询、文本读取（支持分页）、grep页面搜索、网络请求列表、页面存储读取（自动执行）、点击元素、填写输入、执行脚本、询问用户、保存用户脚本（需审批）
 - **工具审批 UX** — 写操作工具在原位显示 Approve/Reject 按钮，不弹模态框
 - **流式 UI** — opencode terminal 风格浮窗，Markdown 渲染 + 打字机效果 + 代码高亮
 - **历史会话** — 左侧抽屉可恢复任意历史会话继续对话（最多 50 条）
@@ -88,14 +88,15 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 │       │   ├── NetworkMonitor/   # 网络请求监控对话框 + 页面存储数据预览
 │       │   ├── ScriptLibrary/    # 面板内脚本库 (当前页面匹配脚本)
 │       │   └── RefTag/           # 引用标签、引用命名对话框、历史标签页
-│       ├── hooks/                 # 自定义 React Hooks (7 个)
+│       ├── hooks/                 # 自定义 React Hooks (8 个)
 │       │   ├── useScriptActions.ts    # AI 生成、运行、保存、修改、下载脚本
 │       │   ├── useElementPicker.ts    # DOM 元素选取模式
 │       │   ├── useElementIndexer.ts   # Agent 工具的元素编号覆盖层
 │       │   ├── useNetworkMonitor.ts   # 网络监控注入与数据收集
 │       │   ├── usePacedValue.ts       # 流式文本打字机效果
 │       │   ├── useRefMarkers.ts       # 引用元素浮动标记
-│       │   └── useDraggable.ts        # 面板拖拽
+│       │   ├── useDraggable.ts        # 面板拖拽
+│       │   └── useAgentSettings.ts    # Agent 模式配置状态管理
 │       ├── agent/                 # AI 高级模式（Agent Mode）
 │       │   ├── providers/         # LLMProvider 抽象层
 │       │   │   ├── types.ts       # 统一接口 (chat/ping)、StreamChunk 类型
@@ -108,7 +109,7 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 │       │   ├── agent-mode/        # Agent 模式专属
 │       │   │   ├── presets.ts     # runAgentMode() 配置入口
 │       │   │   ├── system-prompt.ts # Agent 系统提示词
-│       │   │   └── tools/         # 10 个 Agent 工具
+│       │   │   └── tools/         # 11 个 Agent 工具
 │       │   ├── loop.ts            # 通用中性化 ReAct 循环
 │       │   ├── session.ts         # 纯数据 AgentSession
 │       │   ├── token-budget.ts    # token 估算与压缩
@@ -141,7 +142,7 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 │       │   ├── dom-explore.ts     # DOM 探索提示词
 │       │   ├── html-inspire.ts    # HTML 灵感提示词
 │       │   └── utils.ts           # 引用上下文格式化
-│       ├── utils/                 # 工具函数 (15 个)
+│       ├── utils/                 # 工具函数 (16 个)
 │       │   ├── script-fs.ts       # File System Access API 封装 (目录选择、读写、删除)
 │       │   ├── dom-walker.ts      # DOM 遍历器 — 交互元素编号索引
 │       │   ├── element-meta.ts    # DOM 元素元数据提取 (唯一选择器、XPath)
@@ -156,7 +157,8 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 │       │   ├── fs-cache.ts        # 文件系统句柄缓存
 │       │   ├── request-dedup.ts   # 并发请求去重
 │       │   ├── escape.ts          # HTML 转义
-│       │   └── format.ts          # 字节/时间格式化
+│       │   ├── format.ts          # 字节/时间格式化
+│       │   └── session-history.ts # Agent 会话历史管理
 │       ├── types/                 # TypeScript 类型定义
 │       │   ├── script.ts          # ScriptEntry, ScriptFile
 │       │   ├── message.ts         # 消息类型联合
@@ -208,7 +210,7 @@ Prompt Monkey 是一个面向普通用户的浏览器扩展，用自然语言就
 
 ### 生成脚本
 
-1. 点击浏览器工具栏中的 Prompt Monkey 图标，打开助手面板
+1. 点击浏览器工具栏中的提示猴图标，打开助手面板
 2. 在输入框中用中文描述需求，例如：`帮我自动计算链家房源的得房率`
 3. 点击**一键生成**，等待 AI 流式生成脚本代码
 4. 生成完成后点击**运行**在当前页面运行，点击**保存**存入本地脚本文件夹
@@ -377,4 +379,4 @@ ngrok http --url=improve-bath-unmanned.ngrok-free.dev 36904
 
 ## 许可证
 
-© 2026 Prompt Monkey. All rights reserved.
+© 2026 提示猴. All rights reserved.
