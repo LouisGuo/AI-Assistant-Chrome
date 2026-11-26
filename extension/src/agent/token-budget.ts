@@ -42,7 +42,7 @@ export async function compressHistoryIfNeeded(
 
   if (middle.length === 0) return false
 
-  const summaryText = await summarize(provider, middle, signal).catch(() => null)
+  const summaryText = await summarize(provider, middle, session.id, signal).catch(() => null)
   if (!summaryText) return false
 
   const synthetic: ChatMessage = {
@@ -58,6 +58,7 @@ export async function compressHistoryIfNeeded(
 async function summarize(
   provider: LLMProvider,
   middle: ChatMessage[],
+  sessionId: string,
   signal: AbortSignal,
 ): Promise<string> {
   const transcript = middle
@@ -90,6 +91,7 @@ Be terse. No commentary. Output plain prose under 600 words.`
     ],
     model: '', // provider should fall back to its configured default
     temperature: 0,
+    sessionId,
     stream: true,
     signal,
   })

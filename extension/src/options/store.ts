@@ -19,7 +19,7 @@ export interface ScriptItem {
 
 export type SortOrder = 'nameAsc' | 'nameDesc' | 'lastModifiedAsc' | 'lastModifiedDesc'
 
-export type AgentProviderId = 'openai' | 'anthropic' | 'gemini' | 'custom'
+export type AgentProviderId = 'openai' | 'opencode-go' | 'anthropic' | 'gemini' | 'custom'
 export type AgentTransport = 'direct' | 'background'
 
 export interface AgentProviderConfig {
@@ -94,6 +94,8 @@ function getDefaultProviderConfig(id: AgentProviderId): AgentProviderConfig {
   switch (id) {
     case 'openai':
       return { baseURL: 'https://api.openai.com/v1', apiKey: '', model: 'gpt-4o-mini' }
+    case 'opencode-go':
+      return { baseURL: 'https://opencode.ai/inference/go/openai/v1', apiKey: '', model: 'kimi-k3' }
     case 'anthropic':
       return { baseURL: 'https://api.anthropic.com', apiKey: '', model: 'claude-3-5-sonnet-latest' }
     case 'gemini':
@@ -119,6 +121,7 @@ export function getDefaultSettings(): Settings {
     agent_transport: 'direct',
     agent_providers: {
       openai: getDefaultProviderConfig('openai'),
+      'opencode-go': getDefaultProviderConfig('opencode-go'),
       anthropic: getDefaultProviderConfig('anthropic'),
       gemini: getDefaultProviderConfig('gemini'),
       custom: getDefaultProviderConfig('custom'),
@@ -139,6 +142,7 @@ export function sanitizeSettingsForLocalStorage(settings: Settings): Settings {
     ...settings,
     agent_providers: {
       openai: { ...settings.agent_providers.openai, apiKey: '' },
+      'opencode-go': { ...settings.agent_providers['opencode-go'], apiKey: '' },
       anthropic: { ...settings.agent_providers.anthropic, apiKey: '' },
       gemini: { ...settings.agent_providers.gemini, apiKey: '' },
       custom: { ...settings.agent_providers.custom, apiKey: '' },
@@ -158,6 +162,7 @@ export function mergeWithDefaults(saved: Partial<Settings>, options?: { preserve
   if (saved.agent_providers) {
     merged.agent_providers = {
       openai: { ...defaults.agent_providers.openai, ...saved.agent_providers.openai, apiKey: preserveApiKeys ? (saved.agent_providers.openai?.apiKey ?? '') : '' },
+      'opencode-go': { ...defaults.agent_providers['opencode-go'], ...saved.agent_providers['opencode-go'], apiKey: preserveApiKeys ? (saved.agent_providers['opencode-go']?.apiKey ?? '') : '' },
       anthropic: { ...defaults.agent_providers.anthropic, ...saved.agent_providers.anthropic, apiKey: preserveApiKeys ? (saved.agent_providers.anthropic?.apiKey ?? '') : '' },
       gemini: { ...defaults.agent_providers.gemini, ...saved.agent_providers.gemini, apiKey: preserveApiKeys ? (saved.agent_providers.gemini?.apiKey ?? '') : '' },
       custom: { ...defaults.agent_providers.custom, ...saved.agent_providers.custom, apiKey: preserveApiKeys ? (saved.agent_providers.custom?.apiKey ?? '') : '' },
@@ -204,6 +209,7 @@ async function loadSettings(): Promise<Settings> {
     const { getSecureMany } = await import('@/storage/secure')
     const keys = await getSecureMany([
       'agent_apiKey_openai',
+      'agent_apiKey_opencode-go',
       'agent_apiKey_anthropic',
       'agent_apiKey_gemini',
       'agent_apiKey_custom',
@@ -212,6 +218,7 @@ async function loadSettings(): Promise<Settings> {
       ...settings,
       agent_providers: {
         openai: { ...settings.agent_providers.openai, apiKey: keys.agent_apiKey_openai || '' },
+        'opencode-go': { ...settings.agent_providers['opencode-go'], apiKey: keys['agent_apiKey_opencode-go'] || '' },
         anthropic: { ...settings.agent_providers.anthropic, apiKey: keys.agent_apiKey_anthropic || '' },
         gemini: { ...settings.agent_providers.gemini, apiKey: keys.agent_apiKey_gemini || '' },
         custom: { ...settings.agent_providers.custom, apiKey: keys.agent_apiKey_custom || '' },
@@ -239,6 +246,7 @@ function persistSettingsToStorage(settings: Settings): void {
   import('@/storage/secure').then(({ setSecureMany }) => {
     setSecureMany({
       agent_apiKey_openai: settings.agent_providers.openai.apiKey || '',
+      'agent_apiKey_opencode-go': settings.agent_providers['opencode-go'].apiKey || '',
       agent_apiKey_anthropic: settings.agent_providers.anthropic.apiKey || '',
       agent_apiKey_gemini: settings.agent_providers.gemini.apiKey || '',
       agent_apiKey_custom: settings.agent_providers.custom.apiKey || '',

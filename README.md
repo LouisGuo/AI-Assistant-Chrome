@@ -8,6 +8,7 @@
 
 ### AI 高级模式（Agent Mode）
 - **浏览器端 ReAct Agent** — 不依赖任何后端，只需在设置中填入你自有供应商的 API Key（兼容 OpenAI/DeepSeek/Kimi/SiliconFlow/智谱等）
+- **OpenCode Go + 模型自动发现** — 内置 OpenCode Go 官方端点，自动获取可用聊天模型并提供下拉选择；其他 OpenAI 兼容端点也可通过 `/models` 获取模型列表
 - **11 个内置工具**：页面快照、元素查询、文本读取（支持分页）、grep页面搜索、网络请求列表、页面存储读取（自动执行）、点击元素、填写输入、执行脚本、询问用户、保存用户脚本（需审批）
 - **工具审批 UX** — 写操作工具在原位显示 Approve/Reject 按钮，不弹模态框
 - **流式 UI** — opencode terminal 风格浮窗，Markdown 渲染 + 打字机效果 + 代码高亮
@@ -190,7 +191,7 @@
 | 消息通信 | `@plasmohq/messaging` (类型安全 RPC) + `chrome.runtime.onMessage` |
 | 本地存储 | `@plasmohq/storage` + Chrome Storage API + IndexedDB (目录句柄持久化) + File System Access API |
 | AI 普通模式 | OpenCode 服务 (HTTP Basic Auth + SSE 流式响应) |
-| AI 高级模式 | 浏览器端 ReAct Agent — OpenAI 兼容 API (GPT/DeepSeek/Kimi/SiliconFlow/智谱等) |
+| AI 高级模式 | 浏览器端 ReAct Agent — OpenAI 兼容 API (OpenCode Go/GPT/DeepSeek/Kimi/SiliconFlow/智谱等) |
 | API Key 存储 | XOR + base64 混淆写入 `chrome.storage.local` |
 | 构建 | Plasmo + Post-build 脚本 |
 
@@ -239,10 +240,10 @@
 
 1. 打开助手面板，点击顶栏的 **「高级模式」** 按钮切换到 Agent 模式
 2. 首次使用需在 **设置**（右键扩展图标 → 选项 → 齿轮图标）中配置：
-   - 选择供应商（OpenAI 兼容列表）
-   - 填入 Base URL（API 端点地址）
+   - 选择供应商（OpenAI 兼容列表，或内置 OpenCode Go 官方端点）
+   - 填入 Base URL（API 端点地址；OpenCode Go 会自动预置）
    - 填入 API Key
-   - 选择模型名称
+   - 从自动发现的模型下拉框中选择，或手动输入模型 ID
    - 可选调整 Max Steps、Token Budget、传输模式
    - 点击 **测试连接** 验证连通性
 3. 在输入框中用自然语言描述任务，例如：`帮我统计当前页面有多少个输入框`

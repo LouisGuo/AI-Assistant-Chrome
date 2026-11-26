@@ -1,11 +1,10 @@
 /**
- * LLM Provider abstraction — generic, intentionally NOT tailored to the legacy
- * OpenCode backend. Used by the upcoming Agent Mode and, in the future, by the
- * normal mode once the OpenCode backend is removed.
+ * LLM Provider abstraction shared by normal mode and Agent Mode.
  *
  * All providers expose:
- *   - chat()  — async-iterable stream of normalized StreamChunk events
- *   - ping()  — used by Settings "Test connectivity" button
+ *   - chat()       — async-iterable stream of normalized StreamChunk events
+ *   - ping()       — used by Settings "Test connectivity" button
+ *   - listModels() — optional model discovery for compatible endpoints
  */
 
 /** OpenAI-style JSON Schema for tool parameters. Kept loose intentionally. */
@@ -61,12 +60,14 @@ export interface ChatRequest {
   tools?: ToolSchema[]
   model: string
   temperature?: number
+  /** Stable conversation identifier used by providers such as OpenCode Go. */
+  sessionId?: string
   /** Always true for now; reserved for future non-streaming requests. */
   stream: true
   signal: AbortSignal
 }
 
-export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'custom'
+export type ProviderId = 'openai' | 'opencode-go' | 'anthropic' | 'gemini' | 'custom'
 export type TransportMode = 'direct' | 'background'
 
 export interface PingResult {
@@ -77,10 +78,18 @@ export interface PingResult {
   latencyMs?: number
 }
 
+export interface ProviderModel {
+  id: string
+  name: string
+  contextWindow?: number
+}
+
 export interface LLMProvider {
   id: ProviderId
   /** Streaming chat completion. The caller drives consumption via for-await. */
   chat(req: ChatRequest): AsyncIterable<StreamChunk>
+  /** Discover chat models exposed by an OpenAI-compatible endpoint. */
+  listModels?(signal: AbortSignal): Promise<ProviderModel[]>
   /** Lightweight call used to verify credentials & connectivity. */
   ping(): Promise<PingResult>
 }

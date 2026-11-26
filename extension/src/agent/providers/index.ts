@@ -1,8 +1,7 @@
 /**
  * Provider factory — central entry point for creating an LLMProvider from
- * user-facing Settings. Keeps the rest of the codebase (Agent loop, Settings
- * UI "test connectivity", future normal-mode migration) decoupled from the
- * concrete provider classes.
+ * user-facing Settings. Keeps the rest of the codebase (Agent loop, normal
+ * mode, and Settings UI) decoupled from the concrete provider classes.
  */
 
 import type { LLMProvider, ProviderId, ProviderInit, TransportMode } from './types'
@@ -20,7 +19,8 @@ export interface CreateProviderArgs {
 }
 
 export function createProvider(args: CreateProviderArgs): LLMProvider {
-  const init: Omit<ProviderInit, 'id'> = {
+  const init: ProviderInit = {
+    id: args.id,
     baseURL: args.baseURL,
     apiKey: args.apiKey,
     model: args.model,
@@ -29,9 +29,9 @@ export function createProvider(args: CreateProviderArgs): LLMProvider {
   }
   switch (args.id) {
     case 'openai':
+    case 'opencode-go':
     case 'custom':
-      // 'custom' uses the OpenAI-compatible wire protocol with whatever
-      // baseURL / model / headers the user provides.
+      // OpenCode Go and custom endpoints use the OpenAI-compatible protocol.
       return new OpenAIProvider(init)
     case 'anthropic':
       return new AnthropicProvider(init)

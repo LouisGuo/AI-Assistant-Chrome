@@ -202,6 +202,7 @@ export default function AssistantPanel({ initiallyVisible = false }: AssistantPa
         tools: [],
         model: providerConfig.model,
         temperature: providerConfig.temperature,
+        sessionId: tempSession.id,
         stream: true,
         signal: ctrl.signal,
       })) {

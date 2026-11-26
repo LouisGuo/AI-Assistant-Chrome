@@ -3,7 +3,9 @@
  *
  * Targets any endpoint exposing `POST {baseURL}/chat/completions` with the
  * OpenAI wire format — covers GPT, DeepSeek, Kimi, SiliconFlow, Zhipu's
- * OpenAI-compatible endpoint, self-hosted vLLM / OpenRouter / Together, etc.
+ * OpenAI-compatible endpoint, self-hosted vLLM / OpenRouter / Together, and
+ * OpenCode Go. Also supports OpenAI-compatible `GET /models` discovery; Go
+ * uses its dedicated catalog URL and stable x-opencode-session chat headers.
  *
  * Streaming: parses SSE `data: {...}` lines and yields normalized StreamChunk
  * events. Handles tool_calls deltas (arguments arrive in fragments indexed by
@@ -16,8 +18,13 @@ import type {
   StreamChunk,
   PingResult,
   ProviderInit,
+  ProviderModel,
 } from './types'
 import { getTransport } from './transport'
+
+const DEFAULT_OPENAI_BASE_URL = 'https://api.openai.com/v1'
+const OPENCODE_GO_BASE_URL = 'https://opencode.ai/inference/go/openai/v1'
+const OPENCODE_GO_MODELS_URL = 'https://opencode.ai/inference/go/v1/models'
 
 interface OpenAIToolCallDelta {
   index: number
@@ -52,6 +59,13 @@ function joinUrl(base: string, path: string): string {
   return `${b}/${p}`
 }
 
+async function readResponseText(chunks: AsyncIterable<Uint8Array>): Promise<string> {
+  const decoder = new TextDecoder('utf-8')
+  let text = ''
+  for await (const chunk of chunks) text += decoder.decode(chunk, { stream: true })
+  return text + decoder.decode()
+}
+
 /**
  * Parse incoming bytes as SSE events. Yields one decoded JSON event payload
  * per `data: ...\n` line; ignores comments and empty keep-alive lines.
@@ -84,14 +98,16 @@ async function* parseSse(chunks: AsyncIterable<Uint8Array>): AsyncIterable<strin
 }
 
 export class OpenAIProvider implements LLMProvider {
-  readonly id = 'openai' as const
+  readonly id: ProviderInit['id']
   private readonly baseURL: string
   private readonly apiKey: string
   private readonly model: string
   private readonly transportMode: ProviderInit['transport']
   private readonly extraHeaders: Record<string, string>
+  private readonly fallbackSessionId = `pm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`
 
-  constructor(init: Omit<ProviderInit, 'id'>) {
+  constructor(init: ProviderInit) {
+    this.id = init.id
     this.baseURL = init.baseURL
     this.apiKey = init.apiKey
     this.model = init.model
@@ -99,16 +115,25 @@ export class OpenAIProvider implements LLMProvider {
     this.extraHeaders = init.extraHeaders || {}
   }
 
-  private buildHeaders(): Record<string, string> {
-    return {
+  private resolvedBaseURL(): string {
+    if (this.baseURL) return this.baseURL
+    return this.id === 'opencode-go' ? OPENCODE_GO_BASE_URL : DEFAULT_OPENAI_BASE_URL
+  }
+
+  private buildHeaders(sessionId?: string): Record<string, string> {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${this.apiKey}`,
+      ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}),
       ...this.extraHeaders,
     }
+    if (this.id === 'opencode-go' && sessionId) {
+      headers['x-opencode-session'] = sessionId
+    }
+    return headers
   }
 
   async *chat(req: ChatRequest): AsyncIterable<StreamChunk> {
-    const url = joinUrl(this.baseURL || 'https://api.openai.com/v1', '/chat/completions')
+    const url = joinUrl(this.resolvedBaseURL(), '/chat/completions')
 
     const body: Record<string, unknown> = {
       model: req.model || this.model,
@@ -132,7 +157,7 @@ export class OpenAIProvider implements LLMProvider {
       response = await transport.send({
         url,
         method: 'POST',
-        headers: this.buildHeaders(),
+        headers: this.buildHeaders(req.sessionId || this.fallbackSessionId),
         body: JSON.stringify(body),
         signal: req.signal,
       })
@@ -144,11 +169,7 @@ export class OpenAIProvider implements LLMProvider {
 
     if (response.meta.status < 200 || response.meta.status >= 300) {
       // Drain body as text for diagnostics.
-      let bodyText = ''
-      try {
-        const dec = new TextDecoder('utf-8')
-        for await (const ch of response.chunks) bodyText += dec.decode(ch, { stream: true })
-      } catch {}
+      const bodyText = await readResponseText(response.chunks).catch(() => '')
       yield {
         type: 'done',
         finishReason: 'error',
@@ -259,6 +280,57 @@ export class OpenAIProvider implements LLMProvider {
     }
 
     yield { type: 'done', finishReason }
+  }
+
+  async listModels(signal: AbortSignal): Promise<ProviderModel[]> {
+    const baseURL = this.resolvedBaseURL().replace(/\/+$/, '')
+    const url = this.id === 'opencode-go' && baseURL === OPENCODE_GO_BASE_URL
+      ? OPENCODE_GO_MODELS_URL
+      : joinUrl(baseURL, '/models')
+    const transport = getTransport(this.transportMode)
+    const response = await transport.send({
+      url,
+      method: 'GET',
+      headers: this.buildHeaders(),
+      signal,
+    })
+    const bodyText = await readResponseText(response.chunks)
+    if (response.meta.status < 200 || response.meta.status >= 300) {
+      throw new Error(`HTTP ${response.meta.status} ${response.meta.statusText}${bodyText ? ' — ' + bodyText.slice(0, 300) : ''}`)
+    }
+
+    let payload: {
+      data?: Array<{
+        id?: unknown
+        name?: unknown
+        type?: unknown
+        limit?: { context?: unknown }
+      }>
+    }
+    try {
+      payload = JSON.parse(bodyText)
+    } catch {
+      throw new Error('模型列表接口返回了无效 JSON')
+    }
+    if (!Array.isArray(payload.data)) {
+      throw new Error('模型列表接口未返回 OpenAI 兼容的 data 数组')
+    }
+
+    const unique = new Map<string, ProviderModel>()
+    for (const item of payload.data) {
+      if (typeof item?.id !== 'string' || !item.id) continue
+      if (item.type && item.type !== 'chat') continue
+      if (unique.has(item.id)) continue
+      unique.set(item.id, {
+        id: item.id,
+        name: typeof item.name === 'string' && item.name ? item.name : item.id,
+        ...(typeof item.limit?.context === 'number' ? { contextWindow: item.limit.context } : {}),
+      })
+    }
+    const models = Array.from(unique.values())
+    models.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+    if (models.length === 0) throw new Error('端点未返回可用的聊天模型')
+    return models
   }
 
   async ping(): Promise<PingResult> {

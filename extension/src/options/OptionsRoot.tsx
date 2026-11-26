@@ -1,6 +1,6 @@
 import { useEffect, useReducer, useMemo, useRef } from 'react'
 import { AppContext, appReducer, createInitialState, type Settings } from './store'
-import { writeFileContent, requestPermission } from '../utils/script-fs'
+import { writeFileContent, checkPermission } from '../utils/script-fs'
 import App from './App'
 
 interface Props {
@@ -25,28 +25,34 @@ export default function OptionsRoot({ initialSettings }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Persist full settings as settings.json to the user's script directory
+  // Persist full settings as settings.json to the user's script directory.
+  // Never call requestPermission() from this passive effect: restored handles
+  // require a user gesture, otherwise Chrome throws NotAllowedError.
   useEffect(() => {
     if (!state.dirHandle) return
+    const dirHandle = state.dirHandle
     const content = JSON.stringify(state.settings, null, 2)
 
     if (writeTimerRef.current) clearTimeout(writeTimerRef.current)
-    writeTimerRef.current = setTimeout(() => {
-      requestPermission(state.dirHandle!)
-        .then(granted => {
-          if (!granted) {
-            console.warn('[settings.json] 写入权限未授予，设置未保存到本地目录')
-            return
-          }
-          return writeFileContent(state.dirHandle!, 'settings.json', content)
-        })
-        .then(() => {
-          console.log('[settings.json] 已保存到本地脚本目录')
-        })
-        .catch(err => {
-          console.error('[settings.json] 写入失败:', err)
-        })
+    writeTimerRef.current = setTimeout(async () => {
+      try {
+        if (await checkPermission(dirHandle) !== 'granted') {
+          console.warn('[settings.json] 写入权限未授予，请在页面中重新授权后再保存')
+          return
+        }
+        await writeFileContent(dirHandle, 'settings.json', content)
+        console.log('[settings.json] 已保存到本地脚本目录')
+      } catch (err: any) {
+        const message = err instanceof DOMException
+          ? `${err.name}: ${err.message}`
+          : err?.message || String(err)
+        console.error('[settings.json] 写入失败:', message)
+      }
     }, 300)
+
+    return () => {
+      if (writeTimerRef.current) clearTimeout(writeTimerRef.current)
+    }
   }, [state.settings, state.dirHandle])
 
   return (

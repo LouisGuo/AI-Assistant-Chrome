@@ -1,0 +1,18 @@
+{
+  "mcp": {
+    "servers": {
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "chrome-devtools-mcp@latest",
+          "--ignore-default-chrome-arg=--disable-extensions",
+          "--chrome-arg=--load-extension=./extension/build/chrome-mv3-prod",
+          "--category-extensions"
+        ],
+        "cwd": "."
+      }
+    }
+  }
+}

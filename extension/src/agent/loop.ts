@@ -112,6 +112,7 @@ export async function* runAgentLoop(opts: LoopOptions): AsyncIterable<LoopEvent>
       tools: tools.length > 0 ? tools.map(toToolSchema) : undefined,
       model: session.model,
       temperature: session.temperature,
+      sessionId: session.id,
       stream: true,
       signal,
     })

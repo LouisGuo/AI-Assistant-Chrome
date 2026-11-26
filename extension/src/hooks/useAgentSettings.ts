@@ -22,6 +22,7 @@ function mergeSettings(saved: any): Settings {
   if (saved.agent_providers && typeof saved.agent_providers === 'object') {
     out.agent_providers = {
       openai: { ...defaults.agent_providers.openai, ...(saved.agent_providers.openai || {}), apiKey: '' },
+      'opencode-go': { ...defaults.agent_providers['opencode-go'], ...(saved.agent_providers['opencode-go'] || {}), apiKey: '' },
       anthropic: { ...defaults.agent_providers.anthropic, ...(saved.agent_providers.anthropic || {}), apiKey: '' },
       gemini: { ...defaults.agent_providers.gemini, ...(saved.agent_providers.gemini || {}), apiKey: '' },
       custom: { ...defaults.agent_providers.custom, ...(saved.agent_providers.custom || {}), apiKey: '' },
@@ -69,7 +70,11 @@ export function useAgentSettings(): UseAgentSettingsResult {
   const reload = useCallback(() => {
     setLoading(true)
     readSettingsFromChromeStorage()
-      .then(s => setSettings(s))
+      .then(async s => {
+        setSettings(s)
+        const key = await getSecure(secureKeyFor(s.agent_provider)).catch(() => '')
+        setActiveApiKey(key || '')
+      })
       .finally(() => setLoading(false))
   }, [])
 
@@ -80,9 +85,6 @@ export function useAgentSettings(): UseAgentSettingsResult {
       if (area !== 'local') return
       if (SETTINGS_CHROME_STORAGE_KEY in changes || 'pm_agent_secure' in changes) {
         reload()
-        // Re-hydrate API key after the settings update.
-        const id = settings.agent_provider
-        getSecure(secureKeyFor(id)).then(k => setActiveApiKey(k || ''))
       }
     }
     try { chrome.storage.onChanged.addListener(onChanged) } catch {}
@@ -111,8 +113,8 @@ export function useAgentSettings(): UseAgentSettingsResult {
     notUsableReason = '当前模型供应商未配置 API Key。请在选项页填写后重试。'
   } else if (!settings.agent_providers[settings.agent_provider]?.model) {
     notUsableReason = '当前模型供应商未配置模型名。'
-  } else if (settings.agent_provider !== 'openai' && settings.agent_provider !== 'custom') {
-    notUsableReason = '首版仅支持 OpenAI 兼容协议。请切换到 OpenAI 兼容或自定义供应商。'
+  } else if (!['openai', 'opencode-go', 'custom'].includes(settings.agent_provider)) {
+    notUsableReason = '当前仅支持 OpenAI 兼容协议。请切换到 OpenAI、OpenCode Go 或自定义供应商。'
   }
 
   return {

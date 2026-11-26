@@ -75,8 +75,8 @@ extension/src/
     storage.ts           # chrome.storage.local 脚本库 CRUD
   agent/                 # AI 高级模式（Agent Mode）
     providers/           # LLMProvider 抽象（OpenAI 兼容实现、Anthropic/Gemini stub）
-      types.ts           # 统一接口定义（chat/ping）、StreamChunk 类型
-      openai.ts          # OpenAI 兼容 provider（覆盖 GPT/DeepSeek/Kimi/SiliconFlow/智谱/vLLM 等）
+      types.ts           # 统一接口定义（chat/ping/listModels）、StreamChunk 类型
+      openai.ts          # OpenAI 兼容 provider（OpenCode Go/GPT/DeepSeek/Kimi/SiliconFlow/智谱/vLLM 等，含模型发现）
       anthropic.ts       # Anthropic stub
       gemini.ts          # Gemini stub
       transport.ts       # 统一流式 HTTP 传输（direct fetch / background 端口转发）
@@ -129,7 +129,8 @@ extension/src/
 
 设计要点：
 
-- **LLM Provider 抽象**：`agent/providers/types.ts` 定义统一接口（流式 `chat()` + `ping()`），目前仅实现 OpenAI 兼容（`openai.ts`，覆盖 GPT/DeepSeek/Kimi/SiliconFlow/智谱兼容/自托管 vLLM 等）。`anthropic.ts` / `gemini.ts` 留 stub。
+- **LLM Provider 抽象**：`agent/providers/types.ts` 定义统一接口（流式 `chat()` + `ping()` + 可选 `listModels()`），目前仅实现 OpenAI 兼容（`openai.ts`，覆盖 OpenCode Go/GPT/DeepSeek/Kimi/SiliconFlow/智谱兼容/自托管 vLLM 等）。`anthropic.ts` / `gemini.ts` 留 stub。
+- **OpenCode Go**：Settings 内置官方端点 `https://opencode.ai/inference/go/openai/v1`，选择后自动切换 `background` 传输；模型目录走 `https://opencode.ai/inference/go/v1/models`，对话请求携带稳定的 `x-opencode-session`。OpenAI 兼容端点的模型列表在 Settings 自动加载，以 `datalist` 提供下拉选择并保留手动输入。
 - **传输模式**：默认 `direct`（content script 直接 fetch，零延迟、不受 worker 30s 回收影响）。`background` 经端口转发（origin 干净，但长流可能被 worker 回收切断）。两种模式在 Settings 暴露开关。
 - **工具集**（`agent/agent-mode/tools/`）：page_snapshot / query_element / read_text（支持分页）/ grep_in_page（页面文本搜索）/ list_network_requests / get_storage（**只读，默认免批**），click_element / fill_input / run_script（**写，必批**），ask_user / save_userscript（**控制工具**）。
 - **审批 UX**：写工具在 ToolCallCard 内**原地** Approve/Reject，不弹模态框。

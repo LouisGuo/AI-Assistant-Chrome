@@ -149,6 +149,7 @@ export function useScriptActions({
         tools: [],
         model: providerConfig.model,
         temperature: providerConfig.temperature,
+        sessionId: session.id,
         stream: true,
         signal: ctrl.signal,
       })) {
@@ -321,6 +322,7 @@ export function useScriptActions({
         tools: [],
         model: providerConfig.model,
         temperature: providerConfig.temperature,
+        sessionId: session.id,
         stream: true,
         signal: ctrl.signal,
       })) {
