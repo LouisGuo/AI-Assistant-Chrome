@@ -8,11 +8,15 @@
           "-y",
           "chrome-devtools-mcp@latest",
           "--ignore-default-chrome-arg=--disable-extensions",
+          "--userDataDir=./data/chrome-devtools-mcp/chrome-profile",
           "--chrome-arg=--load-extension=./extension/build/chrome-mv3-prod",
           "--category-extensions"
         ],
         "cwd": "."
       }
     }
+  },
+  "experimental": {
+    "location_idle_timeout": false
   }
 }

@@ -222,3 +222,6 @@ __marimo__/
 .streamlit/secrets.toml
 
 .DS_Store
+
+# Chrome DevTools MCP browser profile
+data/
