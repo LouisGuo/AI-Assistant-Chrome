@@ -53,7 +53,7 @@ export default function InitialView({
             ref={ref}
             className="agent-initial-textarea"
             value={value}
-            placeholder={disabledReason || '描述你想要的功能，例如：帮我自动计算页面上的上次交易时间和挂牌时间差多久'}
+            placeholder={disabledReason || '描述你想让 Agent 完成的任务，例如：统计当前页面有多少个输入框'}
             onChange={e => onChange(e.target.value)}
             onKeyDown={onKeyDown}
             disabled={busy || !!disabledReason}

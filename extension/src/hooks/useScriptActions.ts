@@ -66,7 +66,7 @@ export function useScriptActions({
     }
 
     if (!providerReady || !providerConfig) {
-      alert('请先在选项页的「AI 高级模式」中配置 API Key')
+      alert('请先在选项页的「AI 模型配置」中配置 API Key')
       return
     }
 
@@ -210,7 +210,7 @@ export function useScriptActions({
     }
   }, [currentScript, showNotificationMsg])
 
-  const handleSaveToServer = useCallback(async () => {
+  const handleSaveScript = useCallback(async () => {
     if (!currentScript) { alert('没有可保存的脚本'); return }
     if (typeof chrome === 'undefined' || !chrome.runtime || typeof chrome.runtime.sendMessage !== 'function') {
       alert('保存脚本功能需要在 Chrome 扩展中使用'); return
@@ -269,7 +269,7 @@ export function useScriptActions({
 
   const handleModifyScript = useCallback(async (scriptContent: string, scriptName: string) => {
     if (!providerReady || !providerConfig) {
-      alert('请先在选项页的「AI 高级模式」中配置 API Key')
+      alert('请先在选项页的「AI 模型配置」中配置 API Key')
       return
     }
 
@@ -353,5 +353,5 @@ export function useScriptActions({
     } finally { setIsGenerating(false); setIsModifyingScript(false) }
   }, [historyItems, showNotificationMsg, setHistoryItems, setCurrentHistoryTabIndex, setCurrentScript, setSessionId, setIsFirstGeneration, setIsGenerating, setInputValue, setOutputVisible, setOutputText, setScriptFileVisible, setRefs, setIsModifyingScript, providerConfig, providerReady, sessionRef])
 
-  return { handleGenerate, handleRunScript, handleSaveToServer, handleDownloadScript, handleModifyScript }
+  return { handleGenerate, handleRunScript, handleSaveScript, handleDownloadScript, handleModifyScript }
 }

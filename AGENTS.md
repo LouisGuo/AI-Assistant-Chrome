@@ -25,16 +25,7 @@ npm run package   # plasmo package（打包为 zip）
 
 ## 环境变量
 
-Plasmo 在构建时将 `PLASMO_PUBLIC_*` 变量编译到 `src/constants/config.ts` 中：
-
-| 变量 | 用途 |
-|---|---|
-| `PLASMO_PUBLIC_SERVER_URL` | OpenCode AI 后端地址 |
-| `PLASMO_PUBLIC_SERVER_USER` | Basic Auth 用户名 |
-| `PLASMO_PUBLIC_SERVER_PASS` | Basic Auth 密码 |
-| `PLASMO_PUBLIC_NGROK_SKIP_WARNING` | 跳过 ngrok 浏览器警告（默认 `true`） |
-
-将 `.env.example` 复制为 `.env.development` / `.env.production`。只有带 `PLASMO_PUBLIC_` 前缀的变量在运行时可见。
+扩展不需要任何构建时环境变量，也不需要自建后端。LLM 供应商 / Base URL / API Key / 模型全部在扩展选项页配置。
 
 ## 架构
 
@@ -47,7 +38,7 @@ extension/src/
     ai-assistant.tsx     # React 浮动面板（主 UI）
     script-loader.ts     # 自动匹配并执行本地脚本
   components/            # React UI 组件
-    AssistantPanel/      # 普通模式浮窗（OpenCode 后端）
+    AssistantPanel/      # 普通模式浮窗（直连 LLM）
     AgentPanel/          # AI 高级模式浮窗（opencode terminal 风格）
       AskUserCard/ HistoryDrawer/ InitialView/ InputBar/
       MarkdownRenderer/ MessageBlock/ StatusBar/ TerminalView/
@@ -67,11 +58,9 @@ extension/src/
     useAgentSettings.ts  # Agent 模式配置状态管理
   options/               # 选项页 — 脚本管理器 + CodeMirror 编辑器 + Settings
   services/              # 服务层
-    ai-api.ts            # OpenCode AI API（创建会话 → SSE 流式接收）
     network-buffer.ts    # 全局网络请求缓冲区单例
     message.ts           # Content ↔ Background 类型安全消息通信
     message-hooks.ts     # chrome.runtime.onMessage 的 React Hook 封装
-    server-api.ts        # 服务端脚本列表 / 内容获取
     storage.ts           # chrome.storage.local 脚本库 CRUD
   agent/                 # AI 高级模式（Agent Mode）
     providers/           # LLMProvider 抽象（OpenAI 兼容实现、Anthropic/Gemini stub）
@@ -123,7 +112,7 @@ extension/src/
 
 ## AI 高级模式（Agent Mode）
 
-浏览器端 ReAct Agent，**不依赖 OpenCode 后端**。用户在选项页"AI 高级模式"配置自己的 OpenAI 兼容供应商即可使用。
+浏览器端 ReAct Agent，**不依赖任何自建后端**。普通模式与高级模式共用选项页「AI 模型配置」中的 OpenAI 兼容供应商配置。高级模式入口由 `agent_enabled` 开关控制是否显示。
 
 入口：AssistantPanel 顶栏「高级模式」按钮 → 打开 AgentPanel（opencode terminal 风格浮窗）。
 
@@ -144,6 +133,6 @@ extension/src/
 ## 开发环境搭建
 
 1. `cd extension && npm install`
-2. 将 `.env.example` 复制为 `.env.development` 并填入服务端凭证
-3. `npm run dev`
-4. 在 `chrome://extensions/` 中加载 `extension/build/chrome-mv3-dev/` 作为未打包的扩展
+2. `npm run dev`
+3. 在 `chrome://extensions/` 中加载 `extension/build/chrome-mv3-dev/` 作为未打包的扩展
+4. 打开扩展选项页，配置 LLM 供应商、Base URL、API Key 和模型

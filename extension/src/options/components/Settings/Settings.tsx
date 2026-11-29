@@ -230,10 +230,10 @@ export default function Settings({ closeHandler, onSelectDirectory, dirPath }: S
       </div>
 
       <div className="modal__section">
-        <div className="modal__title"><div>AI 高级模式（Agent）</div></div>
+        <div className="modal__title"><div>AI 模型配置</div></div>
         <div className="modal__row">
           <div className="modal__row-label">
-            启用高级模式
+            启用高级模式（Agent）
             <div className="settings-hint">在 AI 助手面板顶栏显示 Agent 入口</div>
           </div>
           <Toggle checked={s.agent_enabled} onClick={() => updateSetting('agent_enabled', !s.agent_enabled)} />

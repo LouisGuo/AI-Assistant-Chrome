@@ -51,7 +51,7 @@ export default function InputBar({
             ? disabledReason
             : (busy
                 ? (escConfirm ? 'Press Esc again to stop' : 'Working… Press Esc to stop')
-                : '输入调整内容进行调整，例如：请把显示的时间差改为小时格式')}
+                : '描述你想让 Agent 完成的任务，例如：统计当前页面有多少个输入框')}
           onChange={e => onChange(e.target.value)}
           onKeyDown={onKeyDown}
           disabled={busy || !!disabledReason}

@@ -1,6 +1,7 @@
 /**
- * Read Agent-related Settings from chrome.storage.local (mirrored there by
- * the options page) + API keys via storage/secure.ts.
+ * Read AI Settings (shared by normal mode and Agent mode) from
+ * chrome.storage.local (mirrored there by the options page) + API keys via
+ * storage/secure.ts.
  *
  * IMPORTANT: this hook runs inside content scripts. We CANNOT use localStorage
  * here because content-script localStorage belongs to the host page's origin,
@@ -107,8 +108,6 @@ export function useAgentSettings(): UseAgentSettingsResult {
   let notUsableReason: string | undefined
   if (loading) {
     notUsableReason = '加载配置中…'
-  } else if (!settings.agent_enabled) {
-    notUsableReason = 'Agent 高级模式未启用。请在选项页打开 "AI 高级模式" 开关。'
   } else if (!activeApiKey) {
     notUsableReason = '当前模型供应商未配置 API Key。请在选项页填写后重试。'
   } else if (!settings.agent_providers[settings.agent_provider]?.model) {

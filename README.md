@@ -2,7 +2,7 @@
 
 提示猴是一个面向普通用户的浏览器扩展，用自然语言就能生成 Tampermonkey 用户脚本——无需编程基础。内置本地脚本管理器，支持编辑、保存、自动运行，完全取代 Tampermonkey。
 
-内置两种 AI 模式：**普通模式**（依赖 OpenCode 后端生成脚本）和 **AI 高级模式**（浏览器端 ReAct Agent，使用你自己的 OpenAI 兼容 API Key 直接在页面上操作 DOM、监控网络、读写存储）。
+内置两种 AI 模式：**普通模式**（浏览器直连 LLM 生成脚本）和 **AI 高级模式**（浏览器端 ReAct Agent，使用你自己的 OpenAI 兼容 API Key 直接在页面上操作 DOM、监控网络、读写存储）。两种模式都直接调用 LLM，不依赖任何自建后端服务。
 
 ## 功能特性
 
@@ -52,9 +52,6 @@
 │   ├── package.json               # 项目配置与依赖
 │   ├── tsconfig.json              # TypeScript 配置
 │   ├── plasmo.config.ts           # Plasmo 框架配置
-│   ├── .env.example               # 环境变量模板
-│   ├── .env.development           # 开发环境变量
-│   ├── .env.production            # 生产环境变量
 │   ├── assets/                    # 扩展图标
 │   ├── public/sandbox/
 │   │   └── network-monitor.js     # 注入 MAIN world 的 Fetch/XHR 拦截脚本
@@ -73,7 +70,7 @@
 │       │   ├── ai-assistant.tsx   # React 助手浮窗主入口
 │       │   └── script-loader.ts   # 页面加载时自动匹配并执行本地脚本
 │       ├── components/            # React UI 组件
-│       │   ├── AssistantPanel/    # 普通模式浮窗（OpenCode 后端）
+│       │   ├── AssistantPanel/    # 普通模式浮窗（直连 LLM）
 │       │   ├── AgentPanel/        # AI 高级模式浮窗（opencode terminal 风格）
 │       │   │   ├── AskUserCard.tsx    # 用户确认卡片
 │       │   │   ├── HistoryDrawer.tsx  # 历史会话侧边抽屉
@@ -129,12 +126,10 @@
 │       │       ├── Notification.tsx   # Toast 通知
 │       │       └── ...            # ModalWrapper, Dropdown, Toggle, IconButton 等
 │       ├── services/              # 服务层
-│       │   ├── ai-api.ts          # OpenCode AI API (创建会话 → SSE 流式接收)
 │       │   ├── message.ts         # Content ↔ Background 类型安全消息通信
 │       │   ├── message-hooks.ts   # chrome.runtime.onMessage 的 React Hook 封装
 │       │   ├── storage.ts         # chrome.storage.local 脚本库 CRUD
-│       │   ├── network-buffer.ts  # 全局网络请求缓冲区单例 (Agent 工具消费)
-│       │   └── server-api.ts      # 服务端脚本列表 / 内容获取
+│       │   └── network-buffer.ts  # 全局网络请求缓冲区单例 (Agent 工具消费)
 │       ├── prompts/               # AI 提示词模板
 │       │   ├── script-system.ts   # 脚本生成系统提示词
 │       │   ├── script-create.ts   # 新建脚本用户消息构建
@@ -167,7 +162,7 @@
 │       │   ├── network.ts         # 网络请求、资源类型
 │       │   └── storage.ts         # Cookie / Storage 数据
 │       ├── styles/                # CSS 样式 (7 个，含 agent-panel, markdown 等)
-│       └── constants/             # 常量配置 (编译时从环境变量注入)
+│       └── constants/             # 常量配置
 ├── site/                          # 产品介绍网站
 │   ├── index.html                 # 主页面 (TailwindCSS)
 │   ├── index_dist.html            # 合并资源后的单文件版本
@@ -190,8 +185,8 @@
 | 浏览器 API | Chrome Manifest V3 (Service Worker + Content Script + Options Page) |
 | 消息通信 | `@plasmohq/messaging` (类型安全 RPC) + `chrome.runtime.onMessage` |
 | 本地存储 | `@plasmohq/storage` + Chrome Storage API + IndexedDB (目录句柄持久化) + File System Access API |
-| AI 普通模式 | OpenCode 服务 (HTTP Basic Auth + SSE 流式响应) |
-| AI 高级模式 | 浏览器端 ReAct Agent — OpenAI 兼容 API (OpenCode Go/GPT/DeepSeek/Kimi/SiliconFlow/智谱等) |
+| AI 普通模式 | 浏览器直连 LLM（OpenAI 兼容 API + SSE 流式响应） |
+| AI 高级模式 | 浏览器端 ReAct Agent，共用同一套 OpenAI 兼容 API 配置 |
 | API Key 存储 | XOR + base64 混淆写入 `chrome.storage.local` |
 | 构建 | Plasmo + Post-build 脚本 |
 
@@ -211,10 +206,11 @@
 
 ### 生成脚本
 
-1. 点击浏览器工具栏中的提示猴图标，打开助手面板
-2. 在输入框中用中文描述需求，例如：`帮我自动计算链家房源的得房率`
-3. 点击**一键生成**，等待 AI 流式生成脚本代码
-4. 生成完成后点击**运行**在当前页面运行，点击**保存**存入本地脚本文件夹
+1. 首次使用先在 **设置 →「AI 模型配置」** 中填入供应商、Base URL、API Key 和模型
+2. 点击浏览器工具栏中的提示猴图标，打开助手面板
+3. 在输入框中用中文描述需求，例如：`帮我自动计算链家房源的得房率`
+4. 点击**一键生成**，等待 AI 流式生成脚本代码
+5. 生成完成后点击**运行**在当前页面运行，点击**保存**存入本地脚本文件夹
 
 ### 引用页面元素
 
@@ -238,14 +234,15 @@
 
 ### AI 高级模式（Agent Mode）
 
-1. 打开助手面板，点击顶栏的 **「高级模式」** 按钮切换到 Agent 模式
-2. 首次使用需在 **设置**（右键扩展图标 → 选项 → 齿轮图标）中配置：
+1. 首次使用需在 **设置**（右键扩展图标 → 选项 → 齿轮图标）的 **「AI 模型配置」** 中：
+   - 打开 **「启用高级模式（Agent）」** 开关（开启后助手面板顶栏才会显示 Agent 入口）
    - 选择供应商（OpenAI 兼容列表，或内置 OpenCode Go 官方端点）
    - 填入 Base URL（API 端点地址；OpenCode Go 会自动预置）
    - 填入 API Key
    - 从自动发现的模型下拉框中选择，或手动输入模型 ID
    - 可选调整 Max Steps、Token Budget、传输模式
    - 点击 **测试连接** 验证连通性
+2. 打开助手面板，点击顶栏的 **「高级模式」** 按钮切换到 Agent 模式
 3. 在输入框中用自然语言描述任务，例如：`帮我统计当前页面有多少个输入框`
 4. Agent 会自主调用工具（页面快照、元素查询等）完成任务
 5. 写操作工具会在卡片内显示 **Approve/Reject** 按钮，点击确认后执行
@@ -277,18 +274,9 @@
 - Node.js >= 18
 - npm
 
-### 环境变量配置
+### AI 配置
 
-复制 `.env.example` 为 `.env.development`（开发）和 `.env.production`（生产），配置以下变量：
-
-| 变量 | 说明 |
-|------|------|
-| `PLASMO_PUBLIC_SERVER_URL` | OpenCode AI 服务端地址 |
-| `PLASMO_PUBLIC_SERVER_USER` | 服务端 Basic Auth 用户名 |
-| `PLASMO_PUBLIC_SERVER_PASS` | 服务端 Basic Auth 密码 |
-| `PLASMO_PUBLIC_NGROK_SKIP_WARNING` | 跳过 ngrok 浏览器警告页 (默认 `true`) |
-
-环境变量通过 Plasmo 编译时注入到 `src/constants/config.ts`。
+扩展无需任何构建时环境变量。LLM 供应商、Base URL、API Key 和模型都在扩展选项页的「AI 模型配置」中设置，普通模式与高级模式共用；API Key 仅保存在本机 `chrome.storage.local`，不会写入代码或构建产物。
 
 ### 本地开发
 
@@ -325,58 +313,6 @@ python merge_html.py
 ```
 
 将 `site/index.html` 中的外部 CSS、JS、图片资源内联为 base64，输出到 `site/index_dist.html`。
-
-## 服务端部署
-
-### 启动 OpenCode 服务
-
-```bash
-OPENCODE_SERVER_USERNAME=oword OPENCODE_SERVER_PASSWORD=1qaz2wsx@E opencode serve --hostname 0.0.0.0 --port 6904
-```
-
-建议使用 systemd 或 supervisor 管理进程，确保异常退出后自动重启。
-
-### Nginx 代理
-
-配置 Nginx 将 36904 端口流量转发到 6904 端口，支持跨域并添加 `ngrok-skip-browser-warning` 头：
-
-```nginx
-server {
-    listen 36904;
-    server_name _;
-
-    add_header Access-Control-Allow-Origin * always;
-    add_header Access-Control-Allow-Methods * always;
-    add_header Access-Control-Allow-Headers * always;
-    add_header Access-Control-Expose-Headers * always;
-
-    proxy_set_header ngrok-skip-browser-warning "true";
-    proxy_set_header Host "";
-
-    if ($request_method = 'OPTIONS') {
-        return 204;
-    }
-
-    location / {
-        proxy_pass http://127.0.0.1:6904;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
-        proxy_read_timeout 86400s;
-        proxy_buffering off;
-    }
-}
-```
-
-### Ngrok 隧道
-
-```bash
-snap install ngrok
-ngrok config add-authtoken <your-authtoken>
-ngrok http --url=improve-bath-unmanned.ngrok-free.dev 36904
-```
-
-建议使用 systemd 或 supervisor 管理 ngrok 进程，确保服务重启后自动启动。
 
 ## 许可证
 

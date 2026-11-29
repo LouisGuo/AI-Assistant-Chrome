@@ -124,7 +124,7 @@ export default function AssistantPanel({ initiallyVisible = false }: AssistantPa
     setCollectedNetworkRequests, setNetworkMonitorCleanup, addRef, storageData, showNotificationMsg
   )
 
-  const { handleGenerate, handleRunScript, handleSaveToServer, handleDownloadScript, handleModifyScript } = useScriptActions({
+  const { handleGenerate, handleRunScript, handleSaveScript, handleDownloadScript, handleModifyScript } = useScriptActions({
     inputValue, isFirstGeneration, refs, scriptFileVisible, currentScript, sessionId, historyItems, isModifyingScript,
     setIsGenerating, setOutputVisible, setOutputText, setOutputError, setHistoryItems, setCurrentHistoryTabIndex,
     setCurrentScript, setSessionId, setScriptFileVisible, setIsFirstGeneration, setInputValue, setRefs,
@@ -163,7 +163,7 @@ export default function AssistantPanel({ initiallyVisible = false }: AssistantPa
     if (!prompt) { showNotificationMsg('请先输入功能描述'); return }
 
     if (!isUsable || !providerConfig) {
-      showNotificationMsg('请先在选项页的「AI 高级模式」中配置 API Key')
+      showNotificationMsg('请先在选项页的「AI 模型配置」中配置 API Key')
       return
     }
 
@@ -384,11 +384,13 @@ export default function AssistantPanel({ initiallyVisible = false }: AssistantPa
           <div id="ai-header" ref={headerRef} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <span>提示猴</span>
             <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-              <span title="高级模式（Agent）"
-                className="ai-agent-mode-btn"
-                onClick={() => { setAgentPanelVisible(true); setIsPanelVisible(false) }}>
-                高级模式
-              </span>
+              {settings.agent_enabled && (
+                <span title="高级模式（Agent）"
+                  className="ai-agent-mode-btn"
+                  onClick={() => { setAgentPanelVisible(true); setIsPanelVisible(false) }}>
+                  高级模式
+                </span>
+              )}
               <span title="设置"
                 style={{ cursor: 'pointer', opacity: 0.4, display: 'flex', alignItems: 'center', padding: '2px', transition: 'opacity 0.15s' }}
                 onClick={() => { sendOpenOptionsPage() }}
@@ -501,8 +503,8 @@ onMouseLeave={(e) => { if (!isExploring) (e.currentTarget as HTMLElement).style.
             <div id="ai-action-row" style={{ marginTop: '10px', display: 'flex', gap: '8px' }}>
               <button className="ai-action-btn" id="run-script-btn" style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 1, background: '#ff9800', color: 'white' }}
                 onClick={() => handleRunScript()}>运行脚本</button>
-              <button className="ai-action-btn" id="save-to-server-btn" disabled={isSaving} style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 0.5, background: '#4caf50', color: 'white', opacity: (!isModifyingScript && !isSaving) ? 1 : 0.5, pointerEvents: (!isModifyingScript && !isSaving) ? 'auto' : 'none' }}
-                onClick={handleSaveToServer}>{isSaving ? '保存中...' : '保存脚本'}</button>
+              <button className="ai-action-btn" id="save-script-btn" disabled={isSaving} style={{ visibility: currentScript ? 'visible' : 'hidden', flex: 0.5, background: '#4caf50', color: 'white', opacity: (!isModifyingScript && !isSaving) ? 1 : 0.5, pointerEvents: (!isModifyingScript && !isSaving) ? 'auto' : 'none' }}
+                onClick={handleSaveScript}>{isSaving ? '保存中...' : '保存脚本'}</button>
               <button className="ai-action-btn" id="view-library-btn" style={{ flex: 0.5 }}
                 onClick={() => { setScriptLibraryVisible(!scriptLibraryVisible); if (!scriptLibraryVisible) handleLoadScriptLibrary() }}>
                 {scriptLibraryVisible ? '关闭脚本库' : '查看脚本库'}

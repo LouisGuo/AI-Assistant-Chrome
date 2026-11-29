@@ -133,6 +133,7 @@ export default function AgentPanel({ visible, onClose, initialSession, parentSes
       model: cfg?.model || '',
       vendor:
         settings.agent_provider === 'openai' ? 'OpenAI compatible' :
+        settings.agent_provider === 'opencode-go' ? 'OpenCode Go' :
         settings.agent_provider === 'anthropic' ? 'Anthropic' :
         settings.agent_provider === 'gemini' ? 'Gemini' :
         'Custom',

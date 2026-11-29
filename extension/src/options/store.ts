@@ -40,7 +40,7 @@ export interface Settings {
   editor_tabSize: number
   theme_mode: 'light' | 'dark' | 'auto'
 
-  /** AI 高级模式（Agent Mode）配置 */
+  /** AI 模型配置（普通模式与 Agent Mode 共用） */
   agent_enabled: boolean
   agent_provider: AgentProviderId
   agent_transport: AgentTransport
